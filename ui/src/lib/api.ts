@@ -56,7 +56,16 @@ export interface Health {
 /** Custom data parts streamed by POST /chat (see api/src/chat). */
 export type ChatData = {
   /** covered=false: best passage was below the relevance threshold, so the LLM was not asked. */
-  sources: { passages: Passage[]; mode: string; relevance?: number; covered?: boolean }
+  sources: {
+    passages: Passage[]
+    mode: string
+    relevance?: number
+    covered?: boolean
+    /** false: generative answers were off, so the reply is the passages only (no text). */
+    generate?: boolean
+    /** The query the passages were searched with (English for Hinglish questions). */
+    query?: string
+  }
   meta: { tookMs: number; model: string; mode: string }
   status: { step: "retrieving" | "generating" }
 }

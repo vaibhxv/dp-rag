@@ -1,6 +1,7 @@
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -33,4 +34,12 @@ export class ChatDto {
   @IsOptional()
   @IsUUID()
   documentId?: string;
+
+  /**
+   * false = references only: return the matching passages and skip the LLM,
+   * so no answer text is written. Default true.
+   */
+  @IsOptional()
+  @IsBoolean()
+  generate?: boolean;
 }

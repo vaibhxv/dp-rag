@@ -56,9 +56,24 @@ export function AssistantMessage({
   const sources = message?.parts.find((p) => p.type === "data-sources")?.data
   const meta = message?.parts.find((p) => p.type === "data-meta")?.data
   const passages = sources?.passages ?? []
-  const notCovered = sources?.covered === false || NOT_COVERED.test(text)
+  /** Generative answers were off for this reply: the passages are the whole reply. */
+  const referencesOnly = sources?.generate === false
+  const notCovered = sources?.covered === false || (!referencesOnly && NOT_COVERED.test(text))
   const cited = notCovered ? [] : citedNumbers(text).filter((n) => passages[n - 1])
-  const evidence = cited.length ? cited : notCovered ? [] : passages.length ? [1] : []
+  const evidence = notCovered
+    ? []
+    : referencesOnly
+      ? passages.map((_, i) => i + 1)
+      : cited.length
+        ? cited
+        : passages.length
+          ? [1]
+          : []
+  /** What excerpts are matched against: the answer, or the search query when there is none. */
+  const basis = referencesOnly ? (sources?.query ?? "") : text
+  const references = evidence
+    .map((n) => `${n}. ${passages[n - 1].title || shortName(passages[n - 1].filename)} (${passages[n - 1].filename}, page ${passages[n - 1].page})`)
+    .join("\n")
   const unused = passages.map((_, i) => i + 1).filter((n) => !evidence.includes(n))
   const citedDocs = [...new Set(evidence.map((n) => passages[n - 1].documentId))]
   const followUps = citedDocs
@@ -77,18 +92,25 @@ export function AssistantMessage({
           step={step}
           found={passages.length}
           notCovered={notCovered}
+          referencesOnly={referencesOnly}
           sourceCount={new Set(evidence.map((n) => passages[n - 1]?.documentId)).size}
           tookMs={meta?.tookMs}
         />
 
-        {!thinking && (
+        {!thinking && !referencesOnly && (
           <AnswerText text={text} passages={passages} hideCitations={notCovered} streaming={streaming} />
+        )}
+
+        {!streaming && referencesOnly && notCovered && (
+          <p className="text-[15px] leading-relaxed text-ink-2">
+            No passage in the documents matched this question closely enough.
+          </p>
         )}
 
         {!streaming && evidence.length > 0 && (
           <div className="flex flex-col gap-2.5">
             {evidence.map((n) => (
-              <EvidenceSlip key={n} n={n} passage={passages[n - 1]} answer={text} />
+              <EvidenceSlip key={n} n={n} passage={passages[n - 1]} answer={basis} />
             ))}
           </div>
         )}
@@ -101,12 +123,20 @@ export function AssistantMessage({
                 : `${unused.length} more passage${unused.length === 1 ? " was" : "s were"} retrieved but not used`
             }
             items={unused.map((n) => ({ n, passage: passages[n - 1] }))}
-            answer={text}
+            answer={basis}
           />
         )}
 
-        {message && !streaming && text && (
-          <Actions text={text} meta={meta} isLast={isLast} onRegenerate={onRegenerate} />
+        {message && !streaming && (text || referencesOnly) && (
+          <Actions
+            text={referencesOnly ? references : text}
+            copyLabel={referencesOnly ? "Copy references" : "Copy answer"}
+            meta={meta}
+            isLast={isLast}
+            onRegenerate={onRegenerate}
+            regenerateLabel={referencesOnly ? "Search again" : "Regenerate"}
+            showModel={!referencesOnly}
+          />
         )}
 
         {isLast && !streaming && !notCovered && followUps.length > 0 && onAsk && (
@@ -133,6 +163,7 @@ function MetaRow({
   step,
   found,
   notCovered,
+  referencesOnly,
   sourceCount,
   tookMs,
 }: {
@@ -141,6 +172,7 @@ function MetaRow({
   step?: ChatData["status"]["step"] | null
   found: number
   notCovered: boolean
+  referencesOnly: boolean
   sourceCount: number
   tookMs?: number
 }) {
@@ -153,7 +185,9 @@ function MetaRow({
           ))}
         </span>
         <span className="font-semibold text-primary">
-          {step === "retrieving" || !found ? "Searching the library…" : `Writing from ${found} passage${found === 1 ? "" : "s"}`}
+          {step === "retrieving" || !found || referencesOnly
+            ? "Searching the library…"
+            : `Writing from ${found} passage${found === 1 ? "" : "s"}`}
         </span>
       </div>
     )
@@ -162,13 +196,15 @@ function MetaRow({
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span className={cn("font-semibold tracking-[0.08em] uppercase", notCovered ? "text-gold-ink" : "text-primary")}>
-        {notCovered ? "Not in the documents" : "Answer"}
+        {notCovered ? "Not in the documents" : referencesOnly ? "References" : "Answer"}
       </span>
       {!notCovered && sourceCount > 0 && (
         <>
           {dot}
           <span>
-            Grounded in {sourceCount} source{sourceCount === 1 ? "" : "s"}
+            {referencesOnly
+              ? `Found in ${sourceCount} document${sourceCount === 1 ? "" : "s"}`
+              : `Grounded in ${sourceCount} source${sourceCount === 1 ? "" : "s"}`}
           </span>
         </>
       )}
@@ -415,14 +451,20 @@ function MorePassages({
 
 function Actions({
   text,
+  copyLabel,
   meta,
   isLast,
   onRegenerate,
+  regenerateLabel,
+  showModel,
 }: {
   text: string
+  copyLabel: string
   meta?: ChatData["meta"]
   isLast: boolean
   onRegenerate?: () => void
+  regenerateLabel: string
+  showModel: boolean
 }) {
   const [copied, setCopied] = React.useState(false)
   const [vote, setVote] = React.useState<"up" | "down" | null>(null)
@@ -450,7 +492,7 @@ function Actions({
   return (
     <div className="-ml-2 flex items-center gap-0.5">
       {icon(
-        "Copy answer",
+        copyLabel,
         () => {
           void navigator.clipboard.writeText(plain)
           setCopied(true)
@@ -476,10 +518,10 @@ function Actions({
         <ThumbsDownIcon />,
         vote === "down"
       )}
-      {isLast && onRegenerate && icon("Regenerate", onRegenerate, <RefreshCwIcon />)}
+      {isLast && onRegenerate && icon(regenerateLabel, onRegenerate, <RefreshCwIcon />)}
       {meta && (
         <span className="ml-auto text-xs text-muted-foreground">
-          {meta.mode} search · {meta.model.replace(":", " ").replace(/b$/, "B")} · local
+          {meta.mode} search{showModel ? ` · ${meta.model.replace(":", " ").replace(/b$/, "B")}` : ""} · local
         </span>
       )}
     </div>

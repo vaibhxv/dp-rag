@@ -35,6 +35,9 @@ interface ShellActions {
   scope: Scope
   /** Ask a question in the current chat (used by "Ask this document" etc.). */
   askRef: React.RefObject<((q: string) => void) | null>
+  /** true: write an answer from the passages; false: show the matching passages only. */
+  generative: boolean
+  setGenerative: (on: boolean) => void
 }
 
 const ShellContext = React.createContext<ShellActions | null>(null)
@@ -45,6 +48,7 @@ export function useShell() {
 }
 
 const newId = () => crypto.randomUUID()
+const GENERATIVE_KEY = "sahayak.generative.v1"
 
 export function AppShell() {
   const { conversations, upsert, remove } = useConversations()
@@ -59,6 +63,20 @@ export function AppShell() {
   const [ingestOpen, setIngestOpen] = React.useState(false)
   const [scope, setScope] = React.useState<Scope>(null)
   const askRef = React.useRef<((q: string) => void) | null>(null)
+  const [generative, setGenerativeState] = React.useState(true)
+  React.useEffect(() => {
+    // localStorage only exists in the browser, so read after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (localStorage.getItem(GENERATIVE_KEY) === "off") setGenerativeState(false)
+  }, [])
+  const setGenerative = React.useCallback((on: boolean) => {
+    setGenerativeState(on)
+    try {
+      localStorage.setItem(GENERATIVE_KEY, on ? "on" : "off")
+    } catch {
+      // storage blocked: the choice just isn't remembered
+    }
+  }, [])
 
   const actions = React.useMemo<ShellActions>(
     () => ({
@@ -75,8 +93,10 @@ export function AppShell() {
       setScope,
       scope,
       askRef,
+      generative,
+      setGenerative,
     }),
-    [view, scope]
+    [view, scope, generative, setGenerative]
   )
 
   const startNewChat = () => {

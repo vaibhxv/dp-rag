@@ -29,9 +29,9 @@ export function ChatView({
   initial: Conversation | null
   onSave: (c: Conversation) => void
 }) {
-  const { scope, askRef } = useShell()
+  const { scope, askRef, generative } = useShell()
   const { documents } = useLibrary()
-  const body = scope ? { documentId: scope.id } : {}
+  const body = { generate: generative, ...(scope ? { documentId: scope.id } : {}) }
   const [step, setStep] = React.useState<ChatData["status"]["step"] | null>(null)
 
   const transport = React.useMemo(
@@ -139,7 +139,16 @@ export function ChatView({
             <JumpToLatest />
           </StickToBottom>
           <div className="mx-auto w-full max-w-[780px] px-3 pt-2 pb-4 sm:px-7 sm:pb-5">
-            <Composer onSend={send} onStop={stop} busy={busy} placeholder="Ask a follow-up, in English, Hindi or Hinglish" />
+            <Composer
+              onSend={send}
+              onStop={stop}
+              busy={busy}
+              placeholder={
+                generative
+                  ? "Ask a follow-up, in English, Hindi or Hinglish"
+                  : "Search the documents, in English, Hindi or Hinglish"
+              }
+            />
           </div>
         </>
       )}

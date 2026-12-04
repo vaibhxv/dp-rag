@@ -1,7 +1,15 @@
 "use client"
 
 import * as React from "react"
-import { ArrowUpIcon, BookOpenIcon, ChevronDownIcon, FileTextIcon, PaperclipIcon, SquareIcon } from "lucide-react"
+import {
+  ArrowUpIcon,
+  BookOpenIcon,
+  ChevronDownIcon,
+  FileTextIcon,
+  PaperclipIcon,
+  SparklesIcon,
+  SquareIcon,
+} from "lucide-react"
 import { useShell } from "@/components/app-shell"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,6 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { displayTitle } from "@/lib/api"
 import { useLibrary } from "@/lib/store"
 import { cn } from "cn"
@@ -29,7 +38,7 @@ export function Composer({
   large?: boolean
   placeholder?: string
 }) {
-  const { scope, setScope, openIngest } = useShell()
+  const { scope, setScope, openIngest, generative, setGenerative } = useShell()
   const { documents } = useLibrary()
   const ready = documents.filter((d) => d.status === "ready")
   const [text, setText] = React.useState("")
@@ -120,6 +129,44 @@ export function Composer({
           >
             <PaperclipIcon />
           </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={generative}
+                  onClick={() => setGenerative(!generative)}
+                  className={cn(
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors select-none",
+                    generative ? "border-primary/25 bg-accent text-primary" : "bg-secondary text-ink-2 hover:border-primary/30"
+                  )}
+                />
+              }
+            >
+              <SparklesIcon className="size-3.5 shrink-0" />
+              <span>AI answer</span>
+              <span
+                aria-hidden
+                className={cn(
+                  "relative ml-0.5 inline-flex h-3.5 w-6 shrink-0 items-center rounded-full transition-colors",
+                  generative ? "bg-primary" : "bg-input"
+                )}
+              >
+                <span
+                  className={cn(
+                    "size-2.5 rounded-full bg-white shadow-sm transition-transform",
+                    generative ? "translate-x-3" : "translate-x-0.5"
+                  )}
+                />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">
+              {generative
+                ? "On: writes a short answer from the documents, with references. Turn off to see only the matching document pages."
+                : "Off: shows only the matching document pages, no written answer. Turn on for a short answer with references."}
+            </TooltipContent>
+          </Tooltip>
           <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">Enter to send</span>
           {busy && onStop ? (
             <Button type="button" variant="secondary" aria-label="Stop" onClick={onStop} className="size-10 rounded-[14px] border">
@@ -142,7 +189,9 @@ export function Composer({
       </form>
       {!large && (
         <p className="text-center text-xs text-muted-foreground">
-          Answers come only from ingested documents. Check the cited page before acting on it.
+          {generative
+            ? "Answers come only from ingested documents. Check the cited page before acting on it."
+            : "AI answers are off: showing the matching document pages only."}
         </p>
       )}
     </div>

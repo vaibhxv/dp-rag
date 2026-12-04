@@ -10,6 +10,8 @@ import type { ChatDto, UIMessageLike } from './chat.dto.js';
 
 /** 3 measured better than 5 with a 1.5B model: fewer look-alike lines to confuse. */
 const PASSAGE_LIMIT = Number(process.env.CHAT_PASSAGES ?? 3);
+/** With generative answers off nothing has to be read by the LLM, so list a few more. */
+const REFERENCE_LIMIT = Number(process.env.REFERENCE_PASSAGES ?? 5);
 /** Hybrid-search candidates handed to the reranker (when one is configured). */
 const RERANK_CANDIDATES = Number(process.env.RERANK_CANDIDATES ?? 20);
 /**
@@ -122,14 +124,14 @@ export class ChatService {
    * cross-encoder reranking. Without: hybrid top-N, gated by the best
    * embedding similarity.
    */
-  private async findPassages(query: string, dto: ChatDto) {
+  private async findPassages(query: string, dto: ChatDto, limit: number) {
     const mode = dto.mode ?? 'hybrid';
     if (this.reranker.enabled) {
       const { passages: candidates } = await this.retrieval.search({
         query,
         mode,
         alpha: 0.5,
-        limit: RERANK_CANDIDATES,
+        limit: Math.max(RERANK_CANDIDATES, limit),
         documentId: dto.documentId,
       });
       try {
@@ -138,7 +140,7 @@ export class ChatService {
           candidates.map((p) => `${p.title}\n${p.text}`),
         );
         const passages = hits
-          .slice(0, PASSAGE_LIMIT)
+          .slice(0, limit)
           .map((h) => ({ ...candidates[h.index], score: h.score }));
         const relevance = hits[0]?.score ?? 0;
         return { passages, mode, relevance, covered: relevance >= MIN_RERANK_SCORE };
@@ -151,7 +153,7 @@ export class ChatService {
         query,
         mode,
         alpha: 0.5,
-        limit: PASSAGE_LIMIT,
+        limit,
         documentId: dto.documentId,
       }),
       // Hybrid scores are relative, so measure absolute relevance separately.
@@ -186,6 +188,7 @@ export class ChatService {
     const last = [...messages].reverse().find((m) => m.role === 'user');
     const question = last ? textOf(last) : '';
     const textId = 'answer';
+    const generate = dto.generate !== false;
 
     try {
       send({ type: 'start' });
@@ -208,12 +211,27 @@ export class ChatService {
         transient: true,
       });
       const searchQuery = isRomanHindi(query) ? await this.toEnglish(query) : query;
-      const { passages, mode, relevance, covered } = await this.findPassages(searchQuery, dto);
+      const { passages, mode, relevance, covered } = await this.findPassages(
+        searchQuery,
+        dto,
+        generate ? PASSAGE_LIMIT : REFERENCE_LIMIT,
+      );
       send({
         type: 'data-sources',
         id: 'sources',
-        data: { passages, mode, relevance, covered },
+        data: { passages, mode, relevance, covered, generate, query: searchQuery },
       });
+
+      if (!generate) {
+        // References only: the passages are the whole reply, no LLM answer.
+        send({
+          type: 'data-meta',
+          id: 'meta',
+          data: { tookMs: Date.now() - started, model: this.ollama.model, mode },
+        });
+        send({ type: 'finish' });
+        return;
+      }
 
       send({ type: 'text-start', id: textId });
       if (!covered) {
