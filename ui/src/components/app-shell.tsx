@@ -11,6 +11,7 @@ import { DocumentPanel } from "@/components/panels/document-panel"
 import { Button } from "@/components/ui/button"
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar"
 import { LibraryProvider, useConversations, type Conversation } from "@/lib/store"
+import { newId } from "@/lib/utils"
 import { cn } from "cn"
 
 export type DocTarget = {
@@ -47,7 +48,6 @@ export function useShell() {
   return ctx
 }
 
-const newId = () => crypto.randomUUID()
 const GENERATIVE_KEY = "sahayak.generative.v1"
 
 export function AppShell() {

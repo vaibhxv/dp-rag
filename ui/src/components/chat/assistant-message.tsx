@@ -17,6 +17,7 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { displayTitle, shortName, type ChatData, type ChatMessage, type Passage } from "@/lib/api"
 import { useLibrary } from "@/lib/store"
+import { copyText } from "@/lib/utils"
 import { cn } from "cn"
 import { toast } from "sonner"
 
@@ -494,9 +495,11 @@ function Actions({
       {icon(
         copyLabel,
         () => {
-          void navigator.clipboard.writeText(plain)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1500)
+          void copyText(plain).then((ok) => {
+            if (!ok) return void toast.error("Could not copy: the browser blocked clipboard access")
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1500)
+          })
         },
         copied ? <CheckIcon /> : <CopyIcon />
       )}
