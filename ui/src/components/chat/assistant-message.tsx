@@ -77,8 +77,10 @@ export function AssistantMessage({
     .join("\n")
   const unused = passages.map((_, i) => i + 1).filter((n) => !evidence.includes(n))
   const citedDocs = [...new Set(evidence.map((n) => passages[n - 1].documentId))]
-  const followUps = citedDocs
-    .flatMap((id) => documents.find((d) => d.id === id)?.questions ?? [])
+  // Deduplicated: similar documents can carry the same generated question.
+  const followUps = [
+    ...new Set(citedDocs.flatMap((id) => documents.find((d) => d.id === id)?.questions ?? [])),
+  ]
     .filter((q) => !asked?.has(q))
     .slice(0, 2)
   const thinking = pending || (streaming && !text)
