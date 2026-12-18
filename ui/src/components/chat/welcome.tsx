@@ -5,14 +5,14 @@ import { useShell } from "@/components/app-shell"
 import { Composer } from "@/components/chat/composer"
 import { Logo } from "@/components/logo"
 import { Button } from "@/components/ui/button"
-import { displayTitle } from "@/lib/api"
+import { displayTitle, isArchived } from "@/lib/api"
 import { categoryMeta } from "@/lib/categories"
 import { useLibrary } from "@/lib/store"
 
 export function Welcome({ onAsk, busy }: { onAsk: (q: string) => void; busy: boolean }) {
   const { documents, loaded } = useLibrary()
   const { openIngest } = useShell()
-  const ready = documents.filter((d) => d.status === "ready")
+  const ready = documents.filter((d) => d.status === "ready" && !isArchived(d))
   const pages = ready.reduce((n, d) => n + d.pageCount, 0)
   const ocrPages = ready.reduce((n, d) => n + d.ocrPageCount, 0)
 

@@ -1,8 +1,10 @@
-# Sahayak: knowledge assistant (RAG MVP)
+# DISHA: knowledge assistant (RAG MVP)
+
+**DISHA** = **D**elhi Police **I**ntelligence **S**earch & **H**elp **A**ssistant. The UI shows the full form under the name.
 
 A chat-first assistant over official documents (orders, circulars, gazette notifications), including **scanned** PDFs. Ask a question in the chat and get a short answer, a citation chip for each fact, and one click to the exact page, shown as extracted text with the passage highlighted or as the original scan.
 
-**Demo video:** [`demo/rag-demo.mp4`](demo/rag-demo.mp4) (3¼ min, with a Hinglish voice-over). It is a real recording of the app. Only the ingestion wait is sped up, and the caption says so.
+**Demo video:** [`demo/rag-demo.mp4`](demo/rag-demo.mp4) (3¼ min, with a Hinglish voice-over). It is a real recording of the app, made before the rename to DISHA, so it still shows the old name (Sahayak). Only the ingestion wait is sped up, and the caption says so.
 
 **Design — "Gazette Modern"** (light only): porcelain-white surfaces, Delhi Police navy for ink and actions, marigold-gold for highlights and citation seals (all taken from the emblem), a newspaper-style serif (Newsreader) for headings to echo the official gazettes, Inter for the interface and Noto Sans Devanagari for Hindi. The design canvas (chat, welcome, library, ingest, phone) is a private Artifact: https://claude.ai/artifact/QxyZnhre7yWVkgqvpnn3Sb.
 
@@ -23,11 +25,12 @@ rag-proj/
 | Area | Feature |
 |---|---|
 | **Sidebar** (collapsible to an icon rail; a drawer on phones) | Emblem + name · New chat · **Ingest** · Ask · Library · **Collections** (one click filters the library by category) · conversations grouped Today / Earlier · a live **ingestion card** (progress ring, current file and step) · service status |
-| **Chat** | Streaming answers from a local LLM. Each fact gets a **citation seal**: hover previews the passage, click opens the page. Key figures (amounts, dates) are underlined like a highlighter pen. Under each answer is an **evidence slip** quoting the exact line from the page that supports it (picked by matching the answer's figures and words). Also: "Searching / Writing from 3 passages" status, suggested follow-ups from the cited document, Jump to latest, stop, regenerate, copy, Useful / Not useful, a scope picker (all documents or one), and conversation context for follow-up questions. |
+| **Chat** | Streaming answers from a local LLM. Each fact gets a **citation seal**: hover previews the passage, click opens the page. Key figures (amounts, dates) are underlined like a highlighter pen. Under each answer is an **evidence slip** quoting the exact line from the page that supports it (picked by matching the answer's figures and words). Also: "Searching / Writing from 3 passages" status, suggested follow-ups from the cited document, Jump to latest, stop, regenerate, copy, Useful / Not useful, a scope picker (all documents or one), conversation context for follow-up questions, and an **Archives only** switch (off by default and on every new chat) that searches archived documents instead of the active library. |
 | **Grounding** | Answers come only from retrieved passages. A **relevance gate** skips the LLM when nothing relevant was found and replies "The uploaded documents do not cover this." The closest passages are still shown, labelled as not relevant enough. |
 | **Add to the library** | Drag & drop several PDF/DOCX/TXT/MD files. Upload returns immediately and ingestion runs **in the background**. Each file shows a four-stage bar (Store → Read/OCR → Understand → Index) with the live step ("OCR page 3 of 12"). Duplicates (same SHA-256) show "Already in the library as …" with a link to the existing document. |
-| **Library** | A full view with cards showing **real page thumbnails** (rendered from page 1, cached in SQLite), a colour band per category, OCR / Digital and New badges, the AI summary, and live progress for files being ingested. Search over titles, files and summaries. Filters: category and Scanned. |
-| **Document panel** | Breadcrumb into the library, serif title, category, file, OCR confidence and the AI summary. **Text** shows each page set as paper, scrolled to the cited page with the passage lightly shaded and the answering line marked in amber. Page thumbnails sit at the bottom. **Original scan** is rendered in the app with pdf.js, opened at the cited page. **Ask this document** limits chat to that file. Also: open, download, delete, expand, close. Full screen on phones. |
+| **Library** | A full view with cards showing **real page thumbnails** (rendered from page 1, cached in SQLite), a colour band per category, OCR / Digital and New badges, the AI summary, and live progress for files being ingested. Search over titles, files and summaries. Filters: category, Scanned and **Archived**. Archived documents are kept out of All, the categories and the counts, and carry an Archived badge. |
+| **Document panel** | Breadcrumb into the library, serif title, category, file, OCR confidence and the AI summary. **Text** shows each page set as paper, scrolled to the cited page with the passage lightly shaded and the answering line marked in amber. Page thumbnails sit at the bottom. **Original scan** is rendered in the app with pdf.js, opened at the cited page. **Ask this document** limits chat to that file. Also: open, download, **archive / restore**, delete, expand, close. Full screen on phones. |
+| **Archive** | Archiving keeps a document (file, pages, passages) but leaves it out of search and suggestions. It takes effect at once: the archive flag lives in SQLite and search filters by document id, so nothing is re-indexed. Turn on **Archives only** in the composer to search just the archived documents; restore a document from its ⋯ menu. |
 | **Suggestions** | "Try one of these" questions are generated from each document at ingestion, so they change with the library. |
 
 ### Improvements over the reference tool
@@ -103,9 +106,11 @@ rag-proj/
 | `GET` | `/documents/:id/file` | The original file (inline) |
 | `GET` | `/documents/:id/thumbnail` | Page-1 PNG for library cards (rendered on first request, cached in SQLite) |
 | `POST` | `/documents/:id/describe` | Regenerate title / summary / category / questions |
+| `POST` | `/documents/:id/archive` | Archive a document: kept, but left out of normal search |
+| `POST` | `/documents/:id/unarchive` | Restore an archived document to normal search |
 | `DELETE` | `/documents/:id` | Delete a document, its file, its pages and its chunks |
-| `POST` | `/chat` | Streaming RAG chat. Body: AI SDK `{ messages }`, plus optional `documentId`, `mode`. Streams `data-sources`, text deltas and `data-meta`. |
-| `POST` | `/search` | Retrieval only: `{ query, mode?, alpha?, limit?, documentId? }` |
+| `POST` | `/chat` | Streaming RAG chat. Body: AI SDK `{ messages }`, plus optional `documentId`, `mode`, `generate`, `archived` (`true` = search archived documents only; default leaves them out). Streams `data-sources`, text deltas and `data-meta`. |
+| `POST` | `/search` | Retrieval only: `{ query, mode?, alpha?, limit?, documentId?, archived? }` |
 | `POST` | `/ask` | Non-streaming RAG via Weaviate `generative-ollama` |
 
 ---
@@ -168,7 +173,7 @@ Notes:
 ### Tests
 
 ```bash
-pnpm test     # chunker + document-description unit tests (api)
+pnpm test     # api unit tests: chunker, document description, OCR, Hinglish detection, archive store + search filter
 pnpm build    # type-checks and builds api + ui
 ```
 

@@ -21,6 +21,8 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { isArchived } from "@/lib/api"
+import { APP_FULL_NAME, APP_NAME } from "@/lib/brand"
 import { CATEGORIES } from "@/lib/categories"
 import { useLibrary, type Conversation } from "@/lib/store"
 import { cn } from "cn"
@@ -41,11 +43,13 @@ export function AppSidebar({
   onDeleteConversation: (id: string) => void
 }) {
   const { openLibrary, openIngest, showChat, view } = useShell()
-  const { documents, health } = useLibrary()
+  const { documents: all, health } = useLibrary()
+  // Archived documents live under Library › Archived, not in the counts here.
+  const documents = all.filter((d) => !isArchived(d))
   const { setOpenMobile, isMobile } = useSidebar()
   const close = () => isMobile && setOpenMobile(false)
 
-  const pending = documents.filter((d) => d.status === "queued" || d.status === "processing")
+  const pending = all.filter((d) => d.status === "queued" || d.status === "processing")
   const current = pending.find((d) => d.status === "processing") ?? pending[0]
   const online = health?.status === "ok"
   const today = conversations.filter((c) => isToday(c.updatedAt))
@@ -85,8 +89,8 @@ export function AppSidebar({
         <div className="flex items-center gap-2.5 px-0.5 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
           <Logo size={40} />
           <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-            <div className="font-serif text-[21px] leading-[1.1] font-semibold tracking-[-0.01em]">Sahayak</div>
-            <div className="truncate text-xs text-muted-foreground">Delhi Police · Knowledge desk</div>
+            <div className="font-serif text-[21px] leading-[1.1] font-semibold tracking-[0.02em]">{APP_NAME}</div>
+            <div className="mt-0.5 text-[11px] leading-[1.3] text-balance text-muted-foreground">{APP_FULL_NAME}</div>
           </div>
           <SidebarTrigger className="size-9 rounded-[10px] text-muted-foreground" />
         </div>

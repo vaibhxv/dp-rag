@@ -37,6 +37,12 @@ export interface DocumentRecord {
   questions: string[];
   uploadedAt: string;
   processedAt: string | null;
+  /**
+   * When the document was archived, null if it is active. Archived documents
+   * keep their file, pages and chunks but are left out of normal search; they
+   * are searched only when the "archives only" option is on.
+   */
+  archivedAt: string | null;
 }
 
 export interface PageRecord {
@@ -86,7 +92,8 @@ export class StoreService implements OnModuleDestroy {
         category TEXT NOT NULL DEFAULT '',
         questions TEXT NOT NULL DEFAULT '[]',
         uploaded_at TEXT NOT NULL,
-        processed_at TEXT
+        processed_at TEXT,
+        archived_at TEXT
       );
       CREATE TABLE IF NOT EXISTS files (
         document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
@@ -105,7 +112,23 @@ export class StoreService implements OnModuleDestroy {
         PRIMARY KEY (document_id, page)
       );
     `);
+    this.migrate();
     this.logger.log(`SQLite store at ${file}`);
+  }
+
+  /** Adds columns introduced after a database was first created. */
+  private migrate() {
+    const columns = new Set(
+      (
+        this.db.prepare('PRAGMA table_info(documents)').all() as {
+          name: string;
+        }[]
+      ).map((c) => c.name),
+    );
+    if (!columns.has('archived_at')) {
+      this.db.exec('ALTER TABLE documents ADD COLUMN archived_at TEXT');
+      this.logger.log('Added documents.archived_at');
+    }
   }
 
   onModuleDestroy() {
@@ -198,6 +221,7 @@ export class StoreService implements OnModuleDestroy {
       category: 'category',
       questions: 'questions',
       processedAt: 'processed_at',
+      archivedAt: 'archived_at',
     };
     const sets: string[] = [];
     const values: (string | number | null)[] = [];
@@ -219,6 +243,22 @@ export class StoreService implements OnModuleDestroy {
 
   deleteDocument(id: string) {
     this.db.prepare('DELETE FROM documents WHERE id = ?').run(id);
+  }
+
+  /** Archives (true) or restores (false) a document. */
+  setArchived(id: string, archived: boolean) {
+    this.db
+      .prepare('UPDATE documents SET archived_at = ? WHERE id = ?')
+      .run(archived ? new Date().toISOString() : null, id);
+  }
+
+  /** Ids of every archived document (used to filter search). */
+  archivedIds(): string[] {
+    return (
+      this.db
+        .prepare('SELECT id FROM documents WHERE archived_at IS NOT NULL')
+        .all() as { id: string }[]
+    ).map((r) => r.id);
   }
 
   getFile(id: string): Buffer | null {
@@ -271,7 +311,8 @@ export class StoreService implements OnModuleDestroy {
       page: Number(r.page),
       text: String(r.text),
       ocr: Number(r.ocr) === 1,
-      ocrConfidence: r.ocr_confidence === null ? null : Number(r.ocr_confidence),
+      ocrConfidence:
+        r.ocr_confidence === null ? null : Number(r.ocr_confidence),
     }));
   }
 
@@ -281,7 +322,8 @@ export class StoreService implements OnModuleDestroy {
         `SELECT COUNT(*) AS documents,
                 COALESCE(SUM(page_count), 0) AS pages,
                 COALESCE(SUM(chunk_count), 0) AS chunks,
-                COALESCE(SUM(CASE WHEN status IN ('queued','processing') THEN 1 ELSE 0 END), 0) AS pending
+                COALESCE(SUM(CASE WHEN status IN ('queued','processing') THEN 1 ELSE 0 END), 0) AS pending,
+                COALESCE(SUM(CASE WHEN archived_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS archived
          FROM documents`,
       )
       .get() as Row;
@@ -290,6 +332,7 @@ export class StoreService implements OnModuleDestroy {
       pages: Number(row.pages),
       chunks: Number(row.chunks),
       pending: Number(row.pending),
+      archived: Number(row.archived),
     };
   }
 }
@@ -321,5 +364,9 @@ function toRecord(r: Row): DocumentRecord {
     questions,
     uploadedAt: String(r.uploaded_at),
     processedAt: r.processed_at === null ? null : String(r.processed_at),
+    archivedAt:
+      r.archived_at === null || r.archived_at === undefined
+        ? null
+        : String(r.archived_at),
   };
 }

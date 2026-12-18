@@ -1,4 +1,4 @@
-// Records an end-to-end demo of Sahayak:
+// Records an end-to-end demo of DISHA:
 //   collapsible sidebar -> ingest (OCR) -> document panel (text + original scan)
 //   -> ask this document -> library -> chat with citation seals + evidence
 //   -> follow-up -> out-of-scope question -> conversation history.

@@ -46,6 +46,14 @@ export class SearchDto {
   @IsOptional()
   @IsUUID()
   documentId?: string;
+
+  /**
+   * false (default): search active documents only, leaving archived ones out.
+   * true: search archived documents only.
+   */
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
 }
 
 export class AskDto extends SearchDto {

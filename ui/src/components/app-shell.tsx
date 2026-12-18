@@ -11,6 +11,7 @@ import { DocumentPanel } from "@/components/panels/document-panel"
 import { Button } from "@/components/ui/button"
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar"
 import { LibraryProvider, useConversations, type Conversation } from "@/lib/store"
+import { APP_FULL_NAME, APP_NAME } from "@/lib/brand"
 import { newId } from "@/lib/utils"
 import { cn } from "cn"
 
@@ -39,6 +40,9 @@ interface ShellActions {
   /** true: write an answer from the passages; false: show the matching passages only. */
   generative: boolean
   setGenerative: (on: boolean) => void
+  /** true: search archived documents only. Off by default and on every new chat. */
+  archiveOnly: boolean
+  setArchiveOnly: (on: boolean) => void
 }
 
 const ShellContext = React.createContext<ShellActions | null>(null)
@@ -48,7 +52,9 @@ export function useShell() {
   return ctx
 }
 
-const GENERATIVE_KEY = "sahayak.generative.v1"
+const GENERATIVE_KEY = "disha.generative.v1"
+/** Key used before the rename to DISHA, still read so the choice carries over. */
+const LEGACY_GENERATIVE_KEY = "sahayak.generative.v1"
 
 export function AppShell() {
   const { conversations, upsert, remove } = useConversations()
@@ -66,9 +72,11 @@ export function AppShell() {
   const [generative, setGenerativeState] = React.useState(true)
   React.useEffect(() => {
     // localStorage only exists in the browser, so read after mount.
+    const saved = localStorage.getItem(GENERATIVE_KEY) ?? localStorage.getItem(LEGACY_GENERATIVE_KEY)
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (localStorage.getItem(GENERATIVE_KEY) === "off") setGenerativeState(false)
+    if (saved === "off") setGenerativeState(false)
   }, [])
+  const [archiveOnly, setArchiveOnly] = React.useState(false)
   const setGenerative = React.useCallback((on: boolean) => {
     setGenerativeState(on)
     try {
@@ -95,13 +103,16 @@ export function AppShell() {
       askRef,
       generative,
       setGenerative,
+      archiveOnly,
+      setArchiveOnly,
     }),
-    [view, scope, generative, setGenerative]
+    [view, scope, generative, setGenerative, archiveOnly]
   )
 
   const startNewChat = () => {
     setChat({ id: newId(), initial: null })
     setScope(null)
+    setArchiveOnly(false)
     setView("chat")
   }
 
@@ -173,7 +184,10 @@ function MobileHeader({ onIngest }: { onIngest: () => void }) {
         <MenuIcon />
       </Button>
       <Logo size={30} />
-      <span className="flex-1 font-serif text-[19px] font-semibold">Sahayak</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-serif text-[19px] leading-tight font-semibold">{APP_NAME}</span>
+        <span className="truncate text-[11px] leading-tight text-muted-foreground">{APP_FULL_NAME}</span>
+      </span>
       <Button size="icon-lg" aria-label="Ingest documents" onClick={onIngest}>
         <UploadIcon />
       </Button>

@@ -1,27 +1,34 @@
 "use client"
 
 import * as React from "react"
-import { SearchIcon, UploadIcon } from "lucide-react"
+import { ArchiveIcon, SearchIcon, UploadIcon } from "lucide-react"
 import { useShell } from "@/components/app-shell"
 import { progressFraction } from "@/components/panels/status-badge"
-import { displayTitle, thumbnailUrl, type DocumentDto } from "@/lib/api"
+import { displayTitle, isArchived, thumbnailUrl, type DocumentDto } from "@/lib/api"
 import { CATEGORIES, categoryMeta } from "@/lib/categories"
 import { useLibrary } from "@/lib/store"
 import { cn } from "cn"
 
-type Filter = { kind: "all" } | { kind: "category"; value: string } | { kind: "scanned" }
+type Filter =
+  | { kind: "all" }
+  | { kind: "category"; value: string }
+  | { kind: "scanned" }
+  | { kind: "archived" }
 
 export function LibraryView({ initialCategory }: { initialCategory?: string; compact?: boolean }) {
-  const { documents } = useLibrary()
+  const { documents: all } = useLibrary()
   const { openDocument, openIngest } = useShell()
   const [query, setQuery] = React.useState("")
   const [filter, setFilter] = React.useState<Filter>(
     initialCategory ? { kind: "category", value: initialCategory } : { kind: "all" }
   )
 
+  // Archived documents only appear under the Archived filter.
+  const documents = all.filter((d) => !isArchived(d))
+  const archived = all.filter(isArchived)
   const pages = documents.reduce((n, d) => n + d.pageCount, 0)
   const q = query.trim().toLowerCase()
-  const visible = documents.filter((d) => {
+  const visible = (filter.kind === "archived" ? archived : documents).filter((d) => {
     if (q && ![d.title, d.filename, d.summary, d.category].some((s) => s.toLowerCase().includes(q))) return false
     if (filter.kind === "scanned") return d.ocrPageCount > 0
     if (filter.kind === "category") return d.category === filter.value
@@ -41,6 +48,8 @@ export function LibraryView({ initialCategory }: { initialCategory?: string; com
             <p className="mt-1.5 max-w-[620px] text-ink-2/90">
               Originals are kept on this computer. Titles, summaries and categories were written by the local model at
               ingestion.
+              {archived.length > 0 &&
+                ` ${archived.length} archived document${archived.length === 1 ? " is" : "s are"} left out of search unless "Archives only" is on.`}
             </p>
           </div>
           <label className="flex h-[46px] w-[340px] max-w-full items-center gap-2.5 rounded-[14px] border border-input bg-card px-4 text-muted-foreground focus-within:border-ring">
@@ -74,6 +83,12 @@ export function LibraryView({ initialCategory }: { initialCategory?: string; com
           <Chip active={same({ kind: "scanned" })} onClick={() => setFilter({ kind: "scanned" })} gold>
             Scanned · {documents.filter((d) => d.ocrPageCount > 0).length}
           </Chip>
+          {(archived.length > 0 || filter.kind === "archived") && (
+            <Chip active={same({ kind: "archived" })} onClick={() => setFilter({ kind: "archived" })}>
+              <ArchiveIcon className="size-3.5" />
+              Archived · {archived.length}
+            </Chip>
+          )}
         </div>
 
         <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-[18px]">
@@ -92,7 +107,11 @@ export function LibraryView({ initialCategory }: { initialCategory?: string; com
           ))}
         </div>
         {visible.length === 0 && (
-          <p className="py-6 text-center text-sm text-muted-foreground">No documents match.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            {filter.kind === "archived" && !q
+              ? "Nothing is archived. Archive a document from its ⋯ menu to keep it out of search."
+              : "No documents match."}
+          </p>
         )}
       </div>
     </div>
@@ -174,8 +193,15 @@ function DocCard({ doc, onOpen }: { doc: DocumentDto; onOpen: () => void }) {
         >
           {doc.ocrPageCount > 0 ? "OCR" : "Digital"}
         </span>
-        {isNew(doc.processedAt) && (
-          <span className="absolute top-3 right-3 rounded-full bg-ok px-2 py-0.5 text-[11px] font-semibold text-white">New</span>
+        {isArchived(doc) ? (
+          <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-navy-ink px-2 py-0.5 text-[11px] font-semibold text-white">
+            <ArchiveIcon className="size-3" />
+            Archived
+          </span>
+        ) : (
+          isNew(doc.processedAt) && (
+            <span className="absolute top-3 right-3 rounded-full bg-ok px-2 py-0.5 text-[11px] font-semibold text-white">New</span>
+          )
         )}
       </span>
       <span className="h-[3px]" style={{ background: cat.color }} />

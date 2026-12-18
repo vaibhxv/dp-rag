@@ -3,15 +3,16 @@
 import * as React from "react"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
-import { ArrowDownIcon, BookOpenIcon, FileTextIcon } from "lucide-react"
+import { ArchiveIcon, ArrowDownIcon, BookOpenIcon, FileTextIcon } from "lucide-react"
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom"
 import { useShell } from "@/components/app-shell"
 import { AssistantMessage } from "@/components/chat/assistant-message"
 import { Composer } from "@/components/chat/composer"
 import { Welcome } from "@/components/chat/welcome"
 import { Button } from "@/components/ui/button"
-import { API_URL, type ChatData, type ChatMessage } from "@/lib/api"
+import { API_URL, isArchived, type ChatData, type ChatMessage } from "@/lib/api"
 import { useLibrary, type Conversation } from "@/lib/store"
+import { cn } from "cn"
 import { toast } from "sonner"
 
 export const textOf = (m: ChatMessage) =>
@@ -29,9 +30,13 @@ export function ChatView({
   initial: Conversation | null
   onSave: (c: Conversation) => void
 }) {
-  const { scope, askRef, generative } = useShell()
+  const { scope, askRef, generative, archiveOnly } = useShell()
   const { documents } = useLibrary()
-  const body = { generate: generative, ...(scope ? { documentId: scope.id } : {}) }
+  const body = {
+    generate: generative,
+    ...(archiveOnly ? { archived: true } : {}),
+    ...(scope ? { documentId: scope.id } : {}),
+  }
   const [step, setStep] = React.useState<ChatData["status"]["step"] | null>(null)
 
   const transport = React.useMemo(
@@ -80,15 +85,32 @@ export function ChatView({
 
   const firstUser = messages.find((m) => m.role === "user")
   const asked = new Set(messages.filter((m) => m.role === "user").map(textOf))
-  const ready = documents.filter((d) => d.status === "ready")
+  const ready = documents.filter((d) => d.status === "ready" && isArchived(d) === archiveOnly)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-[#EEF1F6] px-4 sm:px-7">
         <h1 className="truncate text-[15px] font-semibold">{firstUser ? textOf(firstUser) : "New chat"}</h1>
-        <span className="inline-flex h-7 max-w-[50%] shrink-0 items-center gap-1.5 rounded-full bg-secondary px-2.5 text-xs font-medium text-ink-2">
-          {scope ? <FileTextIcon className="size-3.5" /> : <BookOpenIcon className="size-3.5" />}
-          <span className="truncate">{scope ? `Only: ${scope.title}` : `All ${ready.length} documents`}</span>
+        <span
+          className={cn(
+            "inline-flex h-7 max-w-[50%] shrink-0 items-center gap-1.5 rounded-full bg-secondary px-2.5 text-xs font-medium text-ink-2",
+            archiveOnly && "bg-gold-soft text-gold-ink"
+          )}
+        >
+          {scope ? (
+            <FileTextIcon className="size-3.5" />
+          ) : archiveOnly ? (
+            <ArchiveIcon className="size-3.5" />
+          ) : (
+            <BookOpenIcon className="size-3.5" />
+          )}
+          <span className="truncate">
+            {scope
+              ? `Only: ${scope.title}`
+              : archiveOnly
+                ? `Archives only · ${ready.length} documents`
+                : `All ${ready.length} documents`}
+          </span>
         </span>
       </header>
 

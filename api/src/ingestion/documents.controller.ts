@@ -130,6 +130,20 @@ export class DocumentsController {
     return this.ingestion.reprocess(id);
   }
 
+  /** Moves a document to the archive: kept, but left out of normal search. */
+  @Post(':id/archive')
+  @HttpCode(200)
+  archive(@Param('id', ParseUUIDPipe) id: string) {
+    return this.ingestion.setArchived(id, true);
+  }
+
+  /** Restores an archived document to normal search. */
+  @Post(':id/unarchive')
+  @HttpCode(200)
+  unarchive(@Param('id', ParseUUIDPipe) id: string) {
+    return this.ingestion.setArchived(id, false);
+  }
+
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', ParseUUIDPipe) id: string) {

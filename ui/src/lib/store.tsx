@@ -67,11 +67,13 @@ export interface Conversation {
   updatedAt: number
 }
 
-const KEY = "sahayak.conversations.v1"
+const KEY = "disha.conversations.v1"
+/** Key used before the rename to DISHA, still read so saved chats carry over. */
+const LEGACY_KEY = "sahayak.conversations.v1"
 
 function load(): Conversation[] {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY)
     return raw ? (JSON.parse(raw) as Conversation[]) : []
   } catch {
     return []

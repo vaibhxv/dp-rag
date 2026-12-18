@@ -2,6 +2,8 @@
 
 import * as React from "react"
 import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   DownloadIcon,
   ExternalLinkIcon,
   Maximize2Icon,
@@ -22,7 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
-import { api, displayTitle, fileUrl, formatBytes, type PageDto } from "@/lib/api"
+import { api, displayTitle, fileUrl, formatBytes, isArchived, type PageDto } from "@/lib/api"
 import { categoryMeta } from "@/lib/categories"
 import { useLibrary } from "@/lib/store"
 import { cn } from "cn"
@@ -46,7 +48,7 @@ export function DocumentPanel({
   onClose: () => void
 }) {
   const { documents, refresh } = useLibrary()
-  const { setScope, openLibrary, showChat } = useShell()
+  const { scope, setScope, openLibrary, showChat, archiveOnly, setArchiveOnly } = useShell()
   const doc = documents.find((d) => d.id === id)
   const [pages, setPages] = React.useState<PageDto[] | null>(null)
   const [tab, setTab] = React.useState<"text" | "scan">("text")
@@ -77,6 +79,23 @@ export function DocumentPanel({
 
   const title = displayTitle(doc)
   const cat = categoryMeta(doc.category)
+  const archived = isArchived(doc)
+
+  const toggleArchived = async () => {
+    try {
+      await api.setArchived(doc.id, !archived)
+      toast.success(
+        archived
+          ? `Restored "${title}": it is searched again`
+          : `Archived "${title}": searched only with "Archives only" on`
+      )
+      // Chat stays scoped to this document only if it is still in the searched pool.
+      if (scope?.id === doc.id && !archived !== archiveOnly) setScope(null)
+      void refresh()
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
 
   return (
     <>
@@ -110,6 +129,10 @@ export function DocumentPanel({
             <DropdownMenuItem render={<a href={fileUrl(doc.id)} download={doc.filename} />}>
               <DownloadIcon />
               Download original
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={toggleArchived}>
+              {archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+              {archived ? "Restore from archive" : "Archive document"}
             </DropdownMenuItem>
             <DropdownMenuItem
               variant="destructive"
@@ -148,6 +171,12 @@ export function DocumentPanel({
             </span>
           )}
           <StatusBadge doc={doc} />
+          {archived && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-navy-ink px-2.5 py-0.5 font-medium text-white">
+              <ArchiveIcon className="size-3" />
+              Archived
+            </span>
+          )}
         </div>
         {doc.summary && <p className="text-[13.5px] leading-relaxed text-ink-2">{doc.summary}</p>}
         <div className="flex items-center gap-2">
@@ -178,6 +207,8 @@ export function DocumentPanel({
               className="h-[42px] rounded-xl bg-card"
               onClick={() => {
                 setScope({ id: doc.id, title })
+                // An archived document is only searchable with "Archives only" on.
+                setArchiveOnly(archived)
                 showChat()
                 toast.success("Questions now search only this document")
               }}

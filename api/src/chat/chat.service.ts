@@ -133,7 +133,11 @@ export class ChatService {
         alpha: 0.5,
         limit: Math.max(RERANK_CANDIDATES, limit),
         documentId: dto.documentId,
+        archived: dto.archived,
       });
+      if (!candidates.length) {
+        return { passages: [], mode, relevance: 0, covered: false };
+      }
       try {
         const hits = await this.reranker.rerank(
           query,
@@ -155,6 +159,7 @@ export class ChatService {
         alpha: 0.5,
         limit,
         documentId: dto.documentId,
+        archived: dto.archived,
       }),
       // Hybrid scores are relative, so measure absolute relevance separately.
       this.retrieval.search({
@@ -163,6 +168,7 @@ export class ChatService {
         alpha: 0.5,
         limit: 1,
         documentId: dto.documentId,
+        archived: dto.archived,
       }),
     ]);
     const relevance = best.passages[0]?.score ?? 0;

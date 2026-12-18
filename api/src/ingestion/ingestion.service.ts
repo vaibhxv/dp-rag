@@ -170,6 +170,18 @@ export class IngestionService implements OnApplicationBootstrap {
     return this.store.listDocuments().map((d) => this.reprocess(d.id));
   }
 
+  /**
+   * Archives or restores a document. Nothing is re-indexed: search filters
+   * archived documents out by id, so this takes effect immediately.
+   */
+  setArchived(id: string, archived: boolean): DocumentRecord {
+    const doc = this.get(id);
+    if (Boolean(doc.archivedAt) !== archived) {
+      this.store.setArchived(id, archived);
+    }
+    return this.get(id);
+  }
+
   async remove(id: string): Promise<void> {
     this.get(id);
     const i = this.queue.indexOf(id);

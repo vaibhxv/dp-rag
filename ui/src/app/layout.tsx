@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Newsreader, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
+import { APP_FULL_NAME, APP_NAME } from "@/lib/brand";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -17,7 +18,7 @@ const devanagari = Noto_Sans_Devanagari({
 });
 
 export const metadata: Metadata = {
-  title: "Sahayak · Delhi Police knowledge desk",
+  title: `${APP_NAME} · ${APP_FULL_NAME}`,
   description:
     "Ask questions about ingested orders, circulars and notifications. Every answer cites the page it came from.",
 };

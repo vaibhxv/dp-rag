@@ -3,8 +3,13 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import {
+  type Filter,
+  type FilterValue,
+  generativeParameters,
+} from 'weaviate-client';
+import { StoreService } from '../store/store.service.js';
 import type { ChunkProps } from '../weaviate/weaviate.service.js';
-import { generativeParameters } from 'weaviate-client';
 import { WeaviateService } from '../weaviate/weaviate.service.js';
 import type { AskDto, SearchDto } from './search.dto.js';
 
@@ -60,22 +65,73 @@ function groundedPrompt(question: string): string {
   ].join('\n');
 }
 
+/** The document filter for a search, or 'empty' when no document can match. */
+export type ScopeFilter = { filters: FilterValue | undefined } | 'empty';
+
+/**
+ * Builds the document filter for a search.
+ *
+ * Archive state lives in SQLite, not on the chunks, so archiving needs no
+ * re-indexing: normal search leaves the archived ids out, archive search is
+ * limited to them. A `documentId` scope is combined with that, so asking one
+ * document still respects the archive switch.
+ */
+export function scopeFilter(
+  filter: Filter<ChunkProps>,
+  dto: Pick<SearchDto, 'documentId' | 'archived'>,
+  archivedIds: string[],
+): ScopeFilter {
+  const documentId = filter.byProperty('documentId');
+  const isArchived = dto.documentId
+    ? archivedIds.includes(dto.documentId)
+    : false;
+
+  if (dto.documentId) {
+    return isArchived === Boolean(dto.archived)
+      ? { filters: documentId.equal(dto.documentId) }
+      : 'empty';
+  }
+  if (dto.archived) {
+    return archivedIds.length
+      ? { filters: documentId.containsAny(archivedIds) }
+      : 'empty';
+  }
+  return {
+    filters: archivedIds.length
+      ? documentId.containsNone(archivedIds)
+      : undefined,
+  };
+}
+
 @Injectable()
 export class RetrievalService {
   private readonly logger = new Logger(RetrievalService.name);
 
-  constructor(private readonly weaviate: WeaviateService) {}
+  constructor(
+    private readonly weaviate: WeaviateService,
+    private readonly store: StoreService,
+  ) {}
+
+  private scope(dto: SearchDto): ScopeFilter {
+    return scopeFilter(
+      this.weaviate.chunks().filter,
+      dto,
+      this.store.archivedIds(),
+    );
+  }
 
   async search(dto: SearchDto): Promise<SearchResponse> {
     const started = Date.now();
+    const scope = this.scope(dto);
+    if (scope === 'empty') {
+      return { query: dto.query, mode: dto.mode, passages: [], tookMs: 0 };
+    }
     const chunks = this.weaviate.chunks();
     const common = {
       limit: dto.limit,
       returnProperties: RETURN_PROPS,
       returnMetadata: ['score', 'distance'] as ('score' | 'distance')[],
-      filters: dto.documentId
-        ? chunks.filter.byProperty('documentId').equal(dto.documentId)
-        : undefined,
+      filters: scope.filters,
     };
 
     const res =
@@ -107,6 +163,16 @@ export class RetrievalService {
     }
 
     const started = Date.now();
+    const scope = this.scope(dto);
+    if (scope === 'empty') {
+      return {
+        query: dto.query,
+        mode: dto.mode,
+        passages: [],
+        answer: 'No relevant passages were found in the uploaded documents.',
+        tookMs: Date.now() - started,
+      };
+    }
     const chunks = this.weaviate.chunks();
     const generate = {
       groupedTask: groundedPrompt(dto.query),
@@ -119,9 +185,7 @@ export class RetrievalService {
       limit: dto.limit,
       returnProperties: RETURN_PROPS,
       returnMetadata: ['score', 'distance'] as ('score' | 'distance')[],
-      filters: dto.documentId
-        ? chunks.filter.byProperty('documentId').equal(dto.documentId)
-        : undefined,
+      filters: scope.filters,
     };
 
     try {

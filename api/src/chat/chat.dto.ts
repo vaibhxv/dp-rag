@@ -42,4 +42,9 @@ export class ChatDto {
   @IsOptional()
   @IsBoolean()
   generate?: boolean;
+
+  /** true = search archived documents only. Default false: archives are left out. */
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
 }

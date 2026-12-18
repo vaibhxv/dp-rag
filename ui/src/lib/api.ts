@@ -24,6 +24,8 @@ export interface DocumentDto {
   questions: string[]
   uploadedAt: string
   processedAt: string | null
+  /** Set when archived: kept, but searched only with "Archives only" on. */
+  archivedAt: string | null
 }
 
 export interface PageDto {
@@ -50,7 +52,7 @@ export interface Health {
   weaviate: boolean
   ollama: boolean
   model: string
-  stats: { documents: number; pages: number; chunks: number; pending: number }
+  stats: { documents: number; pages: number; chunks: number; pending: number; archived: number }
 }
 
 /** Custom data parts streamed by POST /chat (see api/src/chat). */
@@ -109,6 +111,10 @@ export const api = {
       json<{ results: UploadResult[] }>(r)
     )
   },
+  setArchived: (id: string, archived: boolean) =>
+    fetch(`${API_URL}/documents/${id}/${archived ? "archive" : "unarchive"}`, { method: "POST" }).then((r) =>
+      json<DocumentDto>(r)
+    ),
   deleteDocument: async (id: string) => {
     const res = await fetch(`${API_URL}/documents/${id}`, { method: "DELETE" })
     if (!res.ok) throw new Error(`Delete failed (${res.status})`)
@@ -125,6 +131,8 @@ export function formatBytes(n: number) {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`
   return `${(n / 1024 / 1024).toFixed(1)} MB`
 }
+
+export const isArchived = (d: Pick<DocumentDto, "archivedAt">) => Boolean(d.archivedAt)
 
 export const displayTitle = (d: Pick<DocumentDto, "title" | "filename">) =>
   d.title || d.filename.replace(/\.[^.]+$/, "")

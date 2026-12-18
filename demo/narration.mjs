@@ -11,8 +11,8 @@ export const RATE = 178; // words per minute
 
 export const LINES = {
   intro: {
-    caption: 'Sahayak: the Delhi Police knowledge desk. Local LLM + self-hosted Weaviate + scanned-PDF OCR. Nothing leaves the machine.',
-    say: 'नमस्ते! ये है सहायक, दिल्ली पुलिस का नॉलेज डेस्क। ये पूरी तरह इसी लैपटॉप पर चलता है। लोकल एल एल एम, वीवियेट और ओ सी आर के साथ। कोई भी डेटा बाहर नहीं जाता।',
+    caption: 'DISHA: Delhi Police Intelligence Search & Help Assistant. Local LLM + self-hosted Weaviate + scanned-PDF OCR. Nothing leaves the machine.',
+    say: 'नमस्ते! ये है दिशा, दिल्ली पुलिस का नॉलेज डेस्क। ये पूरी तरह इसी लैपटॉप पर चलता है। लोकल एल एल एम, वीवियेट और ओ सी आर के साथ। कोई भी डेटा बाहर नहीं जाता।',
   },
   sidebar: {
     caption: 'Collapsible sidebar: new chat, ingest, library, collections and recent conversations',
