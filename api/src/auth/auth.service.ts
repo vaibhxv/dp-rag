@@ -41,7 +41,8 @@ const MAX_FAILS_PER_IP_USER = 5;
 const MAX_FAILS_PER_USER = 20;
 const FAIL_WINDOW_MS = 15 * 60_000;
 
-const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
+/** Plain usernames or email addresses, lowercase. */
+const USERNAME_RE = /^[a-z0-9][a-z0-9._@+-]{2,63}$/;
 
 type Row = Record<string, string | number | null>;
 
@@ -237,7 +238,7 @@ export class AuthService implements OnModuleInit {
     const username = input.username.trim().toLowerCase();
     if (!USERNAME_RE.test(username))
       throw new BadRequestException(
-        'Username: 3-32 characters, lowercase letters, digits, dot, dash or underscore',
+        'Username: 3-64 characters, lowercase letters, digits, or . _ - @ +',
       );
     const problem = passwordProblem(input.password);
     if (problem) throw new BadRequestException(problem);

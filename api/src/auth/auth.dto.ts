@@ -30,7 +30,7 @@ export class ChangePasswordDto {
 
 export class CreateUserDto {
   @IsString()
-  @MaxLength(32)
+  @MaxLength(64)
   username: string;
 
   @IsString()

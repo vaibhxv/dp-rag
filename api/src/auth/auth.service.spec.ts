@@ -61,6 +61,8 @@ describe('AuthService', () => {
     ).rejects.toThrow('at least 10');
     await admin();
     await expect(admin()).rejects.toThrow('already taken');
+    const email = await auth.createUser({ username: 'Admin@Admin.com', name: 'A', role: 'admin', password: 'long enough pw' });
+    expect(email.username).toBe('admin@admin.com');
   });
 
   it('disabling a user ends their sessions and blocks login', async () => {

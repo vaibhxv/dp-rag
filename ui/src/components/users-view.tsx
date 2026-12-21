@@ -291,7 +291,7 @@ function CreateUserDialog({
               placeholder="ravi.kumar"
               className="h-10 rounded-lg"
             />
-            <span className="text-xs text-muted-foreground">3–32 characters: lowercase letters, digits, dot, dash or underscore.</span>
+            <span className="text-xs text-muted-foreground">3–64 characters: lowercase letters, digits, or . _ - @ + (an email address works).</span>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Role</Label>
