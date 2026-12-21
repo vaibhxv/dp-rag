@@ -10,3 +10,4 @@ dist
 
 # SQLite store (original files + extracted text)
 api/data
+*.tsbuildinfo

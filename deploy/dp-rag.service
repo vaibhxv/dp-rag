@@ -1,0 +1,19 @@
+# /etc/systemd/system/dp-rag.service: production mode.
+# Builds on every (re)start, so a deploy is: git pull, then restart the unit
+# (or kill the pnpm process as admin; Restart=always brings it back rebuilt).
+[Unit]
+Description=dp-rag app
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+User=admin
+WorkingDirectory=/home/admin/dp-rag
+Environment=NODE_ENV=production
+ExecStartPre=/usr/bin/docker compose up -d
+ExecStart=/bin/bash -c 'source /home/admin/.nvm/nvm.sh && pnpm install --frozen-lockfile --prod=false && pnpm build && exec pnpm start'
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AuthModule } from './auth/auth.module.js';
 import { ChatModule } from './chat/chat.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IngestionModule } from './ingestion/ingestion.module.js';
@@ -12,6 +13,7 @@ import { WeaviateModule } from './weaviate/weaviate.module.js';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     StoreModule,
+    AuthModule,
     WeaviateModule,
     OllamaModule,
     IngestionModule,

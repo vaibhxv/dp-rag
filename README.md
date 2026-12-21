@@ -42,6 +42,20 @@ rag-proj/
 - **Honest "not covered"**: a measured relevance gate instead of trusting the model.
 - **Light only**, as requested. One blue accent and soft status colours.
 
+### Access and roles
+
+- `/` is a public landing page; `/login` signs in; the app lives at `/app` and needs a session.
+- **Officers** ask questions and browse the library (open, ask this document, view and download originals).
+- **Admins** can also ingest, archive, restore and delete documents, and manage accounts under **Users** (add, reset password, make admin/officer, disable, delete).
+- Every API route checks the session cookie (a global guard); admin-only routes are marked `@Roles('admin')`. Five wrong passwords from one address lock that username for 15 minutes from there; twenty from anywhere lock it entirely.
+- The browser only talks to the UI origin: Next rewrites `/api/*` to the API on `127.0.0.1:4000`, so the API port is never exposed.
+- First admin: set `ADMIN_USERNAME` / `ADMIN_PASSWORD` in `api/.env` before the first start with an empty users table.
+- Chat history stays in the browser, kept per user.
+
+### Production on the server
+
+`deploy/dp-rag.service` runs `pnpm build && pnpm start` (production mode). The public HTTPS address comes from Tailscale Funnel: `sudo tailscale funnel --bg 3000`.
+
 ---
 
 ## Decisions (and how they differ from the original proposal)
@@ -57,7 +71,7 @@ rag-proj/
 | OCR | Tesseract / PaddleOCR | **tesseract.js (WASM), `eng+hin`**, only on pages without a text layer, rendered at 3× | No system install. English first keeps Latin digits right. Per-page confidence is stored and shown. |
 | Document titles / categories | Manual | **Generated at ingestion** by the local LLM (JSON schema output), from English lines of bilingual gazettes when available | Makes the library browsable without manual cataloguing. Can be regenerated with `POST /documents/:id/describe`. |
 | Backend / frontend | FastAPI / React | **NestJS / Next.js 16** | One language across the monorepo. |
-| Identity / RBAC | Keycloak | None (open demo) | Out of MVP scope. |
+| Identity / RBAC | Keycloak | **Built-in accounts** in SQLite: scrypt passwords, HttpOnly session cookie, two roles (admin, officer) | Small user base on one server; no extra service to run. |
 
 ### Retrieval and grounding (measured on the 25 sample documents)
 

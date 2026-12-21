@@ -1,7 +1,31 @@
 import type { UIMessage } from "ai"
 
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://localhost:4000"
+/**
+ * Same origin as the UI: Next rewrites /api/* to the NestJS API (next.config.ts),
+ * so the session cookie is first-party and port 4000 never has to be public.
+ */
+export const API_URL = "/api"
+
+export type Role = "admin" | "officer"
+
+export interface UserDto {
+  id: string
+  username: string
+  name: string
+  role: Role
+  disabled: boolean
+  createdAt: string
+  lastLoginAt: string | null
+}
+
+/** Session expired or signed out elsewhere: go to the login page, then come back. */
+export function redirectToLogin() {
+  if (typeof window === "undefined" || window.location.pathname.startsWith("/login")) return
+  const next = window.location.pathname + window.location.search
+  // Full reload on purpose: drops all in-memory state of the old session.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(`/login?next=${encodeURIComponent(next)}`)
+}
 
 export type DocumentStatus = "queued" | "processing" | "ready" | "failed"
 
@@ -84,18 +108,8 @@ export type UploadResult =
     }
 
 async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    let message = `${res.status} ${res.statusText}`
-    try {
-      const body = (await res.json()) as { message?: string | string[] }
-      if (body.message) {
-        message = Array.isArray(body.message) ? body.message.join(", ") : body.message
-      }
-    } catch {
-      // not JSON
-    }
-    throw new Error(message)
-  }
+  if (res.status === 401) redirectToLogin()
+  if (!res.ok) throw new Error(await errorMessage(res))
   return (await res.json()) as T
 }
 
@@ -115,10 +129,46 @@ export const api = {
     fetch(`${API_URL}/documents/${id}/${archived ? "archive" : "unarchive"}`, { method: "POST" }).then((r) =>
       json<DocumentDto>(r)
     ),
-  deleteDocument: async (id: string) => {
-    const res = await fetch(`${API_URL}/documents/${id}`, { method: "DELETE" })
-    if (!res.ok) throw new Error(`Delete failed (${res.status})`)
-  },
+  deleteDocument: (id: string) => fetch(`${API_URL}/documents/${id}`, { method: "DELETE" }).then(noContent),
+
+  /* Auth */
+  me: () => fetch(`${API_URL}/auth/me`, { cache: "no-store" }).then((r) => json<UserDto>(r)),
+  login: (username: string, password: string) =>
+    fetch(`${API_URL}/auth/login`, jsonInit("POST", { username, password })).then(async (r) => {
+      // 401 here means wrong credentials, not an expired session: no redirect.
+      if (!r.ok) throw new Error(await errorMessage(r))
+      return (await r.json()) as UserDto
+    }),
+  logout: () => fetch(`${API_URL}/auth/logout`, { method: "POST" }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    fetch(`${API_URL}/auth/password`, jsonInit("POST", { currentPassword, newPassword })).then(noContent),
+
+  /* Users (admin) */
+  listUsers: () => fetch(`${API_URL}/users`, { cache: "no-store" }).then((r) => json<UserDto[]>(r)),
+  createUser: (u: { username: string; name: string; role: Role; password: string }) =>
+    fetch(`${API_URL}/users`, jsonInit("POST", u)).then((r) => json<UserDto>(r)),
+  updateUser: (id: string, patch: Partial<{ name: string; role: Role; disabled: boolean; password: string }>) =>
+    fetch(`${API_URL}/users/${id}`, jsonInit("PATCH", patch)).then((r) => json<UserDto>(r)),
+  deleteUser: (id: string) => fetch(`${API_URL}/users/${id}`, { method: "DELETE" }).then(noContent),
+}
+
+function jsonInit(method: string, body: unknown): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+}
+
+async function errorMessage(res: Response) {
+  try {
+    const body = (await res.json()) as { message?: string | string[] }
+    if (body.message) return Array.isArray(body.message) ? body.message.join(", ") : body.message
+  } catch {
+    // not JSON
+  }
+  return `${res.status} ${res.statusText}`
+}
+
+async function noContent(res: Response) {
+  if (res.status === 401) redirectToLogin()
+  if (!res.ok) throw new Error(await errorMessage(res))
 }
 
 export const thumbnailUrl = (id: string) => `${API_URL}/documents/${id}/thumbnail`

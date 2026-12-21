@@ -3,26 +3,17 @@
 import * as React from "react"
 import {
   ArchiveIcon,
-  ArchiveRestoreIcon,
-  DownloadIcon,
   ExternalLinkIcon,
   Maximize2Icon,
   MessageCircleIcon,
   Minimize2Icon,
-  MoreHorizontalIcon,
-  Trash2Icon,
   XIcon,
 } from "lucide-react"
 import { useShell } from "@/components/app-shell"
+import { DocumentActionsMenu } from "@/components/document-actions"
 import { PdfViewer } from "@/components/panels/pdf-viewer"
 import { StatusBadge } from "@/components/panels/status-badge"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api, displayTitle, fileUrl, formatBytes, isArchived, type PageDto } from "@/lib/api"
 import { categoryMeta } from "@/lib/categories"
@@ -47,8 +38,8 @@ export function DocumentPanel({
   onToggleExpand: () => void
   onClose: () => void
 }) {
-  const { documents, refresh } = useLibrary()
-  const { scope, setScope, openLibrary, showChat, archiveOnly, setArchiveOnly } = useShell()
+  const { documents } = useLibrary()
+  const { setScope, openLibrary, showChat, setArchiveOnly } = useShell()
   const doc = documents.find((d) => d.id === id)
   const [pages, setPages] = React.useState<PageDto[] | null>(null)
   const [tab, setTab] = React.useState<"text" | "scan">("text")
@@ -81,22 +72,6 @@ export function DocumentPanel({
   const cat = categoryMeta(doc.category)
   const archived = isArchived(doc)
 
-  const toggleArchived = async () => {
-    try {
-      await api.setArchived(doc.id, !archived)
-      toast.success(
-        archived
-          ? `Restored "${title}": it is searched again`
-          : `Archived "${title}": searched only with "Archives only" on`
-      )
-      // Chat stays scoped to this document only if it is still in the searched pool.
-      if (scope?.id === doc.id && !archived !== archiveOnly) setScope(null)
-      void refresh()
-    } catch (e) {
-      toast.error((e as Error).message)
-    }
-  }
-
   return (
     <>
       <PanelBar
@@ -115,43 +90,7 @@ export function DocumentPanel({
           </span>
         }
       >
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<Button variant="ghost" size="icon" aria-label="Document actions" className="rounded-[10px] text-muted-foreground" />}
-          >
-            <MoreHorizontalIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem render={<a href={fileUrl(doc.id)} target="_blank" rel="noreferrer" />}>
-              <ExternalLinkIcon />
-              Open original in new tab
-            </DropdownMenuItem>
-            <DropdownMenuItem render={<a href={fileUrl(doc.id)} download={doc.filename} />}>
-              <DownloadIcon />
-              Download original
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={toggleArchived}>
-              {archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
-              {archived ? "Restore from archive" : "Archive document"}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={async () => {
-                try {
-                  await api.deleteDocument(doc.id)
-                  toast.success(`Deleted "${doc.filename}"`)
-                  onClose()
-                  void refresh()
-                } catch (e) {
-                  toast.error((e as Error).message)
-                }
-              }}
-            >
-              <Trash2Icon />
-              Delete document
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <DocumentActionsMenu doc={doc} onDeleted={onClose} />
       </PanelBar>
 
       <div className="flex shrink-0 flex-col gap-3 px-[22px] pt-5 pb-3.5">

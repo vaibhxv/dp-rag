@@ -1,6 +1,7 @@
 "use client"
 
-import { BookOpenIcon, MessageCircleIcon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react"
+import { BookOpenIcon, MessageCircleIcon, PlusIcon, Trash2Icon, UploadIcon, UsersIcon } from "lucide-react"
+import { AccountMenu } from "@/components/account-menu"
 import { useShell } from "@/components/app-shell"
 import { Logo } from "@/components/logo"
 import { progressFraction } from "@/components/panels/status-badge"
@@ -24,6 +25,7 @@ import {
 import { isArchived } from "@/lib/api"
 import { APP_FULL_NAME, APP_NAME } from "@/lib/brand"
 import { CATEGORIES } from "@/lib/categories"
+import { useAuth } from "@/lib/auth"
 import { useLibrary, type Conversation } from "@/lib/store"
 import { cn } from "cn"
 
@@ -42,7 +44,8 @@ export function AppSidebar({
   onOpenConversation: (c: Conversation) => void
   onDeleteConversation: (id: string) => void
 }) {
-  const { openLibrary, openIngest, showChat, view } = useShell()
+  const { openLibrary, openIngest, showChat, showUsers, view } = useShell()
+  const { isAdmin } = useAuth()
   const { documents: all, health } = useLibrary()
   // Archived documents live under Library › Archived, not in the counts here.
   const documents = all.filter((d) => !isArchived(d))
@@ -95,7 +98,12 @@ export function AppSidebar({
           <SidebarTrigger className="size-9 rounded-[10px] text-muted-foreground" />
         </div>
 
-        <div className="grid grid-cols-2 gap-2 group-data-[collapsible=icon]:grid-cols-1 group-data-[collapsible=icon]:justify-items-center">
+        <div
+          className={cn(
+            "grid gap-2 group-data-[collapsible=icon]:grid-cols-1 group-data-[collapsible=icon]:justify-items-center",
+            isAdmin ? "grid-cols-2" : "grid-cols-1"
+          )}
+        >
           <SidebarMenuButton
             tooltip="New chat"
             onClick={() => {
@@ -107,17 +115,19 @@ export function AppSidebar({
             <PlusIcon />
             <span>New chat</span>
           </SidebarMenuButton>
-          <SidebarMenuButton
-            tooltip="Ingest documents"
-            onClick={() => {
-              openIngest()
-              close()
-            }}
-            className="h-11 justify-center rounded-xl bg-primary font-medium text-primary-foreground shadow-[0_6px_16px_rgba(28,58,148,0.22)] hover:bg-primary/92 hover:text-primary-foreground active:bg-primary active:text-primary-foreground group-data-[collapsible=icon]:size-11!"
-          >
-            <UploadIcon />
-            <span>Ingest</span>
-          </SidebarMenuButton>
+          {isAdmin && (
+            <SidebarMenuButton
+              tooltip="Ingest documents"
+              onClick={() => {
+                openIngest()
+                close()
+              }}
+              className="h-11 justify-center rounded-xl bg-primary font-medium text-primary-foreground shadow-[0_6px_16px_rgba(28,58,148,0.22)] hover:bg-primary/92 hover:text-primary-foreground active:bg-primary active:text-primary-foreground group-data-[collapsible=icon]:size-11!"
+            >
+              <UploadIcon />
+              <span>Ingest</span>
+            </SidebarMenuButton>
+          )}
         </div>
       </SidebarHeader>
 
@@ -153,6 +163,22 @@ export function AppSidebar({
               </SidebarMenuButton>
               <SidebarMenuBadge className="top-2.5! text-muted-foreground">{documents.length}</SidebarMenuBadge>
             </SidebarMenuItem>
+            {isAdmin && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Users"
+                  isActive={view === "users"}
+                  onClick={() => {
+                    showUsers()
+                    close()
+                  }}
+                  className="h-10 rounded-[10px] text-ink-2 data-active:bg-card data-active:font-semibold data-active:text-foreground data-active:shadow-[0_1px_2px_rgba(13,23,51,0.06)] group-data-[collapsible=icon]:size-11!"
+                >
+                  <UsersIcon />
+                  <span>Users</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
           </SidebarMenu>
         </SidebarGroup>
 
@@ -189,6 +215,7 @@ export function AppSidebar({
         {current && (
           <button
             onClick={openIngest}
+            disabled={!isAdmin}
             className="flex flex-col gap-2 rounded-[14px] border bg-card px-3.5 py-3 text-left transition-colors hover:border-primary/30 group-data-[collapsible=icon]:hidden"
           >
             <span className="flex items-center gap-2 text-[13px] font-semibold">
@@ -217,9 +244,10 @@ export function AppSidebar({
             )}
           />
           <span className="truncate group-data-[collapsible=icon]:hidden">
-            {online ? "On this computer · nothing leaves it" : health ? "Some services are down" : "API unreachable"}
+            {online ? "On our server · nothing leaves it" : health ? "Some services are down" : "API unreachable"}
           </span>
         </div>
+        <AccountMenu />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

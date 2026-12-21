@@ -17,6 +17,7 @@ import {
   DuplicateDocumentError,
   IngestionService,
 } from './ingestion.service.js';
+import { Roles } from '../auth/auth.guard.js';
 
 const MAX_FILES = 50;
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_MB ?? 25) * 1024 * 1024;
@@ -30,6 +31,7 @@ export class DocumentsController {
    * and queued independently (status "queued"); poll GET /documents for
    * progress. One bad file doesn't fail the rest.
    */
+  @Roles('admin')
   @Post()
   @UseInterceptors(
     FilesInterceptor('files', MAX_FILES, {
@@ -110,6 +112,7 @@ export class DocumentsController {
   }
 
   /** Regenerates title, summary, category and suggested questions. */
+  @Roles('admin')
   @Post(':id/describe')
   @HttpCode(200)
   describe(@Param('id', ParseUUIDPipe) id: string) {
@@ -117,6 +120,7 @@ export class DocumentsController {
   }
 
   /** Re-runs OCR, description and embedding for every document. */
+  @Roles('admin')
   @Post('reprocess')
   @HttpCode(202)
   reprocessAll() {
@@ -124,6 +128,7 @@ export class DocumentsController {
   }
 
   /** Re-runs OCR, description and embedding on the stored original. */
+  @Roles('admin')
   @Post(':id/reprocess')
   @HttpCode(202)
   reprocess(@Param('id', ParseUUIDPipe) id: string) {
@@ -131,6 +136,7 @@ export class DocumentsController {
   }
 
   /** Moves a document to the archive: kept, but left out of normal search. */
+  @Roles('admin')
   @Post(':id/archive')
   @HttpCode(200)
   archive(@Param('id', ParseUUIDPipe) id: string) {
@@ -138,12 +144,14 @@ export class DocumentsController {
   }
 
   /** Restores an archived document to normal search. */
+  @Roles('admin')
   @Post(':id/unarchive')
   @HttpCode(200)
   unarchive(@Param('id', ParseUUIDPipe) id: string) {
     return this.ingestion.setArchived(id, false);
   }
 
+  @Roles('admin')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', ParseUUIDPipe) id: string) {

@@ -2,6 +2,7 @@
 
 import { UploadIcon } from "lucide-react"
 import { useShell } from "@/components/app-shell"
+import { useAuth } from "@/lib/auth"
 import { Composer } from "@/components/chat/composer"
 import { Logo } from "@/components/logo"
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,7 @@ import { useLibrary } from "@/lib/store"
 export function Welcome({ onAsk, busy }: { onAsk: (q: string) => void; busy: boolean }) {
   const { documents, loaded } = useLibrary()
   const { openIngest } = useShell()
+  const { isAdmin } = useAuth()
   const ready = documents.filter((d) => d.status === "ready" && !isArchived(d))
   const pages = ready.reduce((n, d) => n + d.pageCount, 0)
   const ocrPages = ready.reduce((n, d) => n + d.ocrPageCount, 0)
@@ -88,12 +90,16 @@ export function Welcome({ onAsk, busy }: { onAsk: (q: string) => void; busy: boo
           ready.length === 0 && (
             <div className="flex flex-col items-center gap-3 rounded-[22px] border border-dashed border-[#B9C6E4] bg-[#F7F9FF] p-8 text-center">
               <p className="text-sm text-muted-foreground">
-                The library is empty. Add PDFs, Word files or text to start asking questions.
+                {isAdmin
+                  ? "The library is empty. Add PDFs, Word files or text to start asking questions."
+                  : "The library is empty. An administrator needs to add documents before you can ask questions."}
               </p>
-              <Button onClick={openIngest}>
-                <UploadIcon />
-                Ingest documents
-              </Button>
+              {isAdmin && (
+                <Button onClick={openIngest}>
+                  <UploadIcon />
+                  Ingest documents
+                </Button>
+              )}
             </div>
           )
         )}

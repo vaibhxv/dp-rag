@@ -57,7 +57,7 @@ export function useLibrary() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Conversations: kept in this browser only (localStorage).            */
+/* Conversations: kept in this browser only (localStorage), per user.  */
 /* ------------------------------------------------------------------ */
 
 export interface Conversation {
@@ -70,47 +70,63 @@ export interface Conversation {
 const KEY = "disha.conversations.v1"
 /** Key used before the rename to DISHA, still read so saved chats carry over. */
 const LEGACY_KEY = "sahayak.conversations.v1"
+const userKey = (userId: string) => `${KEY}:${userId}`
 
-function load(): Conversation[] {
+function load(userId: string): Conversation[] {
   try {
-    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY)
+    let raw = localStorage.getItem(userKey(userId))
+    if (raw === null) {
+      // Chats saved before sign-in existed belong to whoever signs in first here.
+      raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY)
+      if (raw !== null) {
+        localStorage.setItem(userKey(userId), raw)
+        localStorage.removeItem(KEY)
+        localStorage.removeItem(LEGACY_KEY)
+      }
+    }
     return raw ? (JSON.parse(raw) as Conversation[]) : []
   } catch {
     return []
   }
 }
 
-function save(list: Conversation[]) {
+function save(userId: string, list: Conversation[]) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(list.slice(0, 30)))
+    localStorage.setItem(userKey(userId), JSON.stringify(list.slice(0, 30)))
   } catch {
     // storage full or blocked: history just isn't kept
   }
 }
 
-export function useConversations() {
+export function useConversations(userId: string) {
   const [list, setList] = React.useState<Conversation[]>([])
   React.useEffect(() => {
     // localStorage only exists in the browser, so read after mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setList(load())
-  }, [])
+    setList(load(userId))
+  }, [userId])
 
-  const upsert = React.useCallback((c: Conversation) => {
-    setList((prev) => {
-      const next = [c, ...prev.filter((p) => p.id !== c.id)]
-      save(next)
-      return next
-    })
-  }, [])
+  const upsert = React.useCallback(
+    (c: Conversation) => {
+      setList((prev) => {
+        const next = [c, ...prev.filter((p) => p.id !== c.id)]
+        save(userId, next)
+        return next
+      })
+    },
+    [userId]
+  )
 
-  const remove = React.useCallback((id: string) => {
-    setList((prev) => {
-      const next = prev.filter((p) => p.id !== id)
-      save(next)
-      return next
-    })
-  }, [])
+  const remove = React.useCallback(
+    (id: string) => {
+      setList((prev) => {
+        const next = prev.filter((p) => p.id !== id)
+        save(userId, next)
+        return next
+      })
+    },
+    [userId]
+  )
 
   return { conversations: list, upsert, remove }
 }

@@ -11,7 +11,8 @@
     "build": "pnpm -r build",
     "test": "pnpm --filter api test",
     "infra:native": "./scripts/weaviate-native.sh",
-    "infra:models": "ollama pull paraphrase-multilingual && ollama pull qwen2.5:1.5b"
+    "infra:models": "ollama pull paraphrase-multilingual && ollama pull qwen2.5:1.5b",
+    "start": "pnpm -r --parallel --filter api --filter ui run start:prod"
   },
   "devDependencies": {
     "playwright-core": "^1.65.1"

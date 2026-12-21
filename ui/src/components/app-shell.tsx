@@ -6,10 +6,12 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { ChatView } from "@/components/chat/chat-view"
 import { IngestDialog } from "@/components/ingest-dialog"
 import { LibraryView } from "@/components/library-view"
+import { UsersView } from "@/components/users-view"
 import { Logo } from "@/components/logo"
 import { DocumentPanel } from "@/components/panels/document-panel"
 import { Button } from "@/components/ui/button"
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar"
+import { useAuth } from "@/lib/auth"
 import { LibraryProvider, useConversations, type Conversation } from "@/lib/store"
 import { APP_FULL_NAME, APP_NAME } from "@/lib/brand"
 import { newId } from "@/lib/utils"
@@ -26,11 +28,16 @@ export type DocTarget = {
 }
 type Scope = { id: string; title: string } | null
 
+export type View = "chat" | "library" | "users"
+
 interface ShellActions {
-  view: "chat" | "library"
+  view: View
   openDocument: (t: DocTarget) => void
   openLibrary: (category?: string) => void
   showChat: () => void
+  /** Admins only: user management. */
+  showUsers: () => void
+  /** Opens the ingest dialog (admins only; a no-op for officers). */
   openIngest: () => void
   /** Restrict chat retrieval to one document (null = all documents). */
   setScope: (scope: Scope) => void
@@ -57,12 +64,13 @@ const GENERATIVE_KEY = "disha.generative.v1"
 const LEGACY_GENERATIVE_KEY = "sahayak.generative.v1"
 
 export function AppShell() {
-  const { conversations, upsert, remove } = useConversations()
+  const { user, isAdmin } = useAuth()
+  const { conversations, upsert, remove } = useConversations(user.id)
   const [chat, setChat] = React.useState<{ id: string; initial: Conversation | null }>({
     id: "initial",
     initial: null,
   })
-  const [view, setView] = React.useState<"chat" | "library">("chat")
+  const [view, setView] = React.useState<View>("chat")
   const [libraryCategory, setLibraryCategory] = React.useState<string | undefined>()
   const [doc, setDoc] = React.useState<DocTarget | null>(null)
   const [expanded, setExpanded] = React.useState(false)
@@ -97,7 +105,12 @@ export function AppShell() {
         setExpanded(false)
       },
       showChat: () => setView("chat"),
-      openIngest: () => setIngestOpen(true),
+      showUsers: () => {
+        setView("users")
+        setDoc(null)
+        setExpanded(false)
+      },
+      openIngest: () => isAdmin && setIngestOpen(true),
       setScope,
       scope,
       askRef,
@@ -106,7 +119,7 @@ export function AppShell() {
       archiveOnly,
       setArchiveOnly,
     }),
-    [view, scope, generative, setGenerative, archiveOnly]
+    [view, scope, generative, setGenerative, archiveOnly, isAdmin]
   )
 
   const startNewChat = () => {
@@ -137,7 +150,7 @@ export function AppShell() {
             }}
           />
           <SidebarInset className="flex h-svh min-w-0 flex-col bg-background p-2.5 md:pl-0">
-            <MobileHeader onIngest={() => setIngestOpen(true)} />
+            <MobileHeader onIngest={isAdmin ? () => setIngestOpen(true) : undefined} />
             <div className="flex min-h-0 flex-1 overflow-hidden rounded-[22px] bg-card shadow-[0_0_0_1px_var(--border),0_10px_40px_rgba(13,23,51,0.05)]">
               <div className={cn("flex min-w-0 flex-1 flex-col", doc && expanded && "hidden", view !== "chat" && "hidden")}>
                 <ChatView key={chat.id} chatId={chat.id} initial={chat.initial} onSave={upsert} />
@@ -147,7 +160,12 @@ export function AppShell() {
                   <LibraryView key={libraryCategory ?? "all"} initialCategory={libraryCategory} compact={Boolean(doc)} />
                 </div>
               )}
-              {doc && (
+              {view === "users" && isAdmin && (
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <UsersView />
+                </div>
+              )}
+              {doc && view !== "users" && (
                 <aside
                   className={cn(
                     "flex min-w-0 shrink-0 flex-col border-l bg-panel",
@@ -170,13 +188,13 @@ export function AppShell() {
             </div>
           </SidebarInset>
         </SidebarProvider>
-        <IngestDialog open={ingestOpen} onOpenChange={setIngestOpen} />
+        {isAdmin && <IngestDialog open={ingestOpen} onOpenChange={setIngestOpen} />}
       </LibraryProvider>
     </ShellContext.Provider>
   )
 }
 
-function MobileHeader({ onIngest }: { onIngest: () => void }) {
+function MobileHeader({ onIngest }: { onIngest?: () => void }) {
   const { toggleSidebar } = useSidebar()
   return (
     <header className="flex items-center gap-2.5 pb-2.5 md:hidden">
@@ -188,9 +206,11 @@ function MobileHeader({ onIngest }: { onIngest: () => void }) {
         <span className="font-serif text-[19px] leading-tight font-semibold">{APP_NAME}</span>
         <span className="truncate text-[11px] leading-tight text-muted-foreground">{APP_FULL_NAME}</span>
       </span>
-      <Button size="icon-lg" aria-label="Ingest documents" onClick={onIngest}>
-        <UploadIcon />
-      </Button>
+      {onIngest && (
+        <Button size="icon-lg" aria-label="Ingest documents" onClick={onIngest}>
+          <UploadIcon />
+        </Button>
+      )}
     </header>
   )
 }

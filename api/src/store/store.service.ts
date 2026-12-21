@@ -131,6 +131,11 @@ export class StoreService implements OnModuleDestroy {
     }
   }
 
+  /** The shared SQLite connection, for modules that keep their own tables (users, sessions). */
+  get connection(): DatabaseSync {
+    return this.db;
+  }
+
   onModuleDestroy() {
     this.db.close();
   }

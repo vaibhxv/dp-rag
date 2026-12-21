@@ -12,6 +12,7 @@ import {
   SquareIcon,
 } from "lucide-react"
 import { useShell } from "@/components/app-shell"
+import { useAuth } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -41,6 +42,7 @@ export function Composer({
   placeholder?: string
 }) {
   const { scope, setScope, openIngest, generative, setGenerative, archiveOnly, setArchiveOnly } = useShell()
+  const { isAdmin } = useAuth()
   const { documents } = useLibrary()
   // The documents a question searches: active ones, or only archived ones.
   const ready = documents.filter((d) => d.status === "ready" && isArchived(d) === archiveOnly)
@@ -141,16 +143,18 @@ export function Composer({
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label="Add documents"
-            onClick={openIngest}
-            className="size-8 rounded-full"
-          >
-            <PaperclipIcon />
-          </Button>
+          {isAdmin && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label="Add documents"
+              onClick={openIngest}
+              className="size-8 rounded-full"
+            >
+              <PaperclipIcon />
+            </Button>
+          )}
           <PillSwitch
             on={generative}
             onToggle={() => setGenerative(!generative)}

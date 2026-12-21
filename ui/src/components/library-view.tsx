@@ -3,9 +3,11 @@
 import * as React from "react"
 import { ArchiveIcon, SearchIcon, UploadIcon } from "lucide-react"
 import { useShell } from "@/components/app-shell"
+import { DocumentActionsMenu } from "@/components/document-actions"
 import { progressFraction } from "@/components/panels/status-badge"
 import { displayTitle, isArchived, thumbnailUrl, type DocumentDto } from "@/lib/api"
 import { CATEGORIES, categoryMeta } from "@/lib/categories"
+import { useAuth } from "@/lib/auth"
 import { useLibrary } from "@/lib/store"
 import { cn } from "cn"
 
@@ -18,6 +20,7 @@ type Filter =
 export function LibraryView({ initialCategory }: { initialCategory?: string; compact?: boolean }) {
   const { documents: all } = useLibrary()
   const { openDocument, openIngest } = useShell()
+  const { isAdmin } = useAuth()
   const [query, setQuery] = React.useState("")
   const [filter, setFilter] = React.useState<Filter>(
     initialCategory ? { kind: "category", value: initialCategory } : { kind: "all" }
@@ -46,7 +49,7 @@ export function LibraryView({ initialCategory }: { initialCategory?: string; com
               {documents.length} documents, {pages} pages
             </h1>
             <p className="mt-1.5 max-w-[620px] text-ink-2/90">
-              Originals are kept on this computer. Titles, summaries and categories were written by the local model at
+              Originals are kept on this server. Titles, summaries and categories were written by the local model at
               ingestion.
               {archived.length > 0 &&
                 ` ${archived.length} archived document${archived.length === 1 ? " is" : "s are"} left out of search unless "Archives only" is on.`}
@@ -92,6 +95,7 @@ export function LibraryView({ initialCategory }: { initialCategory?: string; com
         </div>
 
         <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-[18px]">
+          {isAdmin && (
           <button
             onClick={openIngest}
             className="flex min-h-[290px] flex-col items-center justify-center gap-2.5 rounded-[20px] border-[1.5px] border-dashed border-[#B9C6E4] bg-[#F7F9FF] p-6 text-center transition-colors hover:border-primary hover:bg-accent"
@@ -102,6 +106,7 @@ export function LibraryView({ initialCategory }: { initialCategory?: string; com
             <span className="font-serif text-xl font-medium">Add documents</span>
             <span className="text-[13px] text-muted-foreground">Drop PDFs, Word or text files. Scanned pages are read with OCR.</span>
           </button>
+          )}
           {visible.map((d) => (
             <DocCard key={d.id} doc={d} onOpen={() => openDocument({ id: d.id, from: "library" })} />
           ))}
@@ -109,7 +114,9 @@ export function LibraryView({ initialCategory }: { initialCategory?: string; com
         {visible.length === 0 && (
           <p className="py-6 text-center text-sm text-muted-foreground">
             {filter.kind === "archived" && !q
-              ? "Nothing is archived. Archive a document from its ⋯ menu to keep it out of search."
+              ? isAdmin
+                ? "Nothing is archived. Archive a document from its ⋯ menu to keep it out of search."
+                : "Nothing is archived."
               : "No documents match."}
           </p>
         )}
@@ -158,10 +165,8 @@ function DocCard({ doc, onOpen }: { doc: DocumentDto; onOpen: () => void }) {
   const pending = doc.status === "queued" || doc.status === "processing"
 
   return (
-    <button
-      onClick={onOpen}
-      className="group flex flex-col overflow-hidden rounded-[20px] border bg-card text-left shadow-[0_1px_2px_rgba(13,23,51,0.04)] transition-all hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[0_14px_34px_rgba(13,23,51,0.09)]"
-    >
+    <div className="group relative flex flex-col overflow-hidden rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(13,23,51,0.04)] transition-all hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[0_14px_34px_rgba(13,23,51,0.09)]">
+    <button onClick={onOpen} className="flex flex-1 flex-col text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
       <span
         className={cn(
           "relative flex h-[132px] items-end justify-center overflow-hidden",
@@ -185,24 +190,26 @@ function DocCard({ doc, onOpen }: { doc: DocumentDto; onOpen: () => void }) {
             ))}
           </span>
         )}
+        <span className="absolute top-3 left-3 flex gap-1.5">
         <span
           className={cn(
-            "absolute top-3 left-3 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+            "rounded-full px-2 py-0.5 text-[11px] font-semibold",
             doc.ocrPageCount > 0 ? "bg-gold-soft text-gold-ink" : "bg-card text-ink-2 shadow-[0_0_0_1px_var(--border)]"
           )}
         >
           {doc.ocrPageCount > 0 ? "OCR" : "Digital"}
         </span>
         {isArchived(doc) ? (
-          <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-navy-ink px-2 py-0.5 text-[11px] font-semibold text-white">
+          <span className="inline-flex items-center gap-1 rounded-full bg-navy-ink px-2 py-0.5 text-[11px] font-semibold text-white">
             <ArchiveIcon className="size-3" />
             Archived
           </span>
         ) : (
           isNew(doc.processedAt) && (
-            <span className="absolute top-3 right-3 rounded-full bg-ok px-2 py-0.5 text-[11px] font-semibold text-white">New</span>
+            <span className="rounded-full bg-ok px-2 py-0.5 text-[11px] font-semibold text-white">New</span>
           )
         )}
+        </span>
       </span>
       <span className="h-[3px]" style={{ background: cat.color }} />
       <span className="flex flex-col gap-1.5 px-4 pt-3.5 pb-4">
@@ -228,5 +235,11 @@ function DocCard({ doc, onOpen }: { doc: DocumentDto; onOpen: () => void }) {
         )}
       </span>
     </button>
+      <DocumentActionsMenu
+        doc={doc}
+        onOpen={onOpen}
+        triggerClassName="absolute top-2 right-2 size-8 bg-card/90 shadow-[0_0_0_1px_var(--border)] backdrop-blur hover:bg-card"
+      />
+    </div>
   )
 }
