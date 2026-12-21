@@ -19,7 +19,6 @@ import { api, displayTitle, fileUrl, formatBytes, isArchived, type PageDto } fro
 import { categoryMeta } from "@/lib/categories"
 import { useLibrary } from "@/lib/store"
 import { cn } from "cn"
-import { toast } from "sonner"
 
 export function DocumentPanel({
   id,
@@ -39,7 +38,7 @@ export function DocumentPanel({
   onClose: () => void
 }) {
   const { documents } = useLibrary()
-  const { setScope, openLibrary, showChat, setArchiveOnly } = useShell()
+  const { openLibrary, askDocument } = useShell()
   const doc = documents.find((d) => d.id === id)
   const [pages, setPages] = React.useState<PageDto[] | null>(null)
   const [tab, setTab] = React.useState<"text" | "scan">("text")
@@ -93,8 +92,10 @@ export function DocumentPanel({
         <DocumentActionsMenu doc={doc} onDeleted={onClose} />
       </PanelBar>
 
-      <div className="flex shrink-0 flex-col gap-3 px-[22px] pt-5 pb-3.5">
-        <h2 className="font-serif text-[26px] leading-[1.15] font-semibold tracking-[-0.01em] text-balance">{title}</h2>
+      {/* Phones: the whole panel scrolls as one, so the page isn't squeezed under the header. */}
+      <div className="flex min-h-0 flex-1 flex-col max-md:overflow-y-auto max-md:overscroll-contain">
+      <div className="flex shrink-0 flex-col gap-3 px-[22px] pt-5 pb-3.5 max-md:px-4 max-md:pt-4">
+        <h2 className="font-serif text-[26px] leading-[1.15] font-semibold tracking-[-0.01em] text-balance max-md:text-[22px]">{title}</h2>
         <div className="flex flex-wrap gap-1.5 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-0.5 font-medium text-accent-foreground">
             <span className="size-1.5 rounded-[2px]" style={{ background: cat.color }} />
@@ -118,8 +119,8 @@ export function DocumentPanel({
           )}
         </div>
         {doc.summary && <p className="text-[13.5px] leading-relaxed text-ink-2">{doc.summary}</p>}
-        <div className="flex items-center gap-2">
-          <div role="tablist" aria-label="View" className="grid flex-1 grid-cols-2 rounded-xl bg-[#F0EDE4] p-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="tablist" aria-label="View" className="grid min-w-[220px] flex-1 grid-cols-2 rounded-xl bg-[#F0EDE4] p-1">
             {(
               [
                 ["text", "Text"],
@@ -143,14 +144,8 @@ export function DocumentPanel({
           {doc.status === "ready" && (
             <Button
               variant="outline"
-              className="h-[42px] rounded-xl bg-card"
-              onClick={() => {
-                setScope({ id: doc.id, title })
-                // An archived document is only searchable with "Archives only" on.
-                setArchiveOnly(archived)
-                showChat()
-                toast.success("Questions now search only this document")
-              }}
+              className="h-[42px] rounded-xl bg-card max-md:w-full"
+              onClick={() => askDocument({ id: doc.id, title, archived })}
             >
               <MessageCircleIcon />
               Ask this document
@@ -160,7 +155,7 @@ export function DocumentPanel({
       </div>
 
       {tab === "text" ? (
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-[22px] pb-6">
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-[22px] pb-6 max-md:flex-none max-md:overflow-visible max-md:px-4">
           {!pages ? (
             <div className="flex flex-col gap-3 rounded-md bg-card p-6 shadow-sm">
               <Skeleton className="h-3 w-24" />
@@ -185,10 +180,10 @@ export function DocumentPanel({
           )}
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-2 px-[22px] pb-5">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Stored on this computer{page ? ` · opened at page ${page}` : ""}</span>
-            <a href={fileUrl(doc.id, page)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 px-[22px] pb-5 max-md:h-[78svh] max-md:flex-none max-md:px-4">
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span>{page ? `Opened at page ${page}` : "Original file"}</span>
+            <a href={fileUrl(doc.id, page)} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1 font-medium text-primary hover:underline">
               Open in new tab
               <ExternalLinkIcon className="size-3.5" />
             </a>
@@ -201,8 +196,10 @@ export function DocumentPanel({
         </div>
       )}
 
+      </div>
+
       {tab === "text" && pages && pages.length > 1 && (
-        <div className="flex shrink-0 items-center gap-2.5 overflow-x-auto border-t border-[#EEEADF] px-[22px] py-3">
+        <div className="flex shrink-0 items-center gap-2.5 overflow-x-auto border-t border-[#EEEADF] px-[22px] py-3 max-md:px-4 max-md:py-2">
           {pages.map((p) => (
             <button
               key={p.page}
@@ -237,7 +234,7 @@ function PanelBar({
   onClose: () => void
 }) {
   return (
-    <div className="flex h-16 shrink-0 items-center gap-1 border-b border-[#EEEADF] pr-3 pl-[22px]">
+    <div className="flex h-16 shrink-0 items-center gap-1 border-b border-[#EEEADF] pr-3 pl-[22px] max-md:h-14 max-md:pl-4">
       <div className="min-w-0 flex-1">{crumb}</div>
       {children}
       <Button variant="ghost" size="icon" aria-label={expanded ? "Shrink panel" : "Expand panel"} onClick={onToggleExpand} className="rounded-[10px] text-muted-foreground max-md:hidden">

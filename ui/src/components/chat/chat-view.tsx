@@ -89,11 +89,11 @@ export function ChatView({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-[#EEF1F6] px-4 sm:px-7">
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-[#EEF1F6] px-4 max-sm:h-12 sm:px-7">
         <h1 className="truncate text-[15px] font-semibold">{firstUser ? textOf(firstUser) : "New chat"}</h1>
         <span
           className={cn(
-            "inline-flex h-7 max-w-[50%] shrink-0 items-center gap-1.5 rounded-full bg-secondary px-2.5 text-xs font-medium text-ink-2",
+            "inline-flex h-7 max-w-[50%] shrink-0 items-center gap-1.5 rounded-full bg-secondary px-2.5 text-xs font-medium text-ink-2 max-sm:hidden",
             archiveOnly && "bg-gold-soft text-gold-ink"
           )}
         >
@@ -121,12 +121,12 @@ export function ChatView({
       ) : (
         <>
           <StickToBottom className="relative min-h-0 flex-1 overflow-y-hidden" resize="smooth" initial="instant">
-            <StickToBottom.Content className="mx-auto flex w-full max-w-[780px] flex-col gap-7 px-4 pt-8 pb-6 sm:px-7">
+            <StickToBottom.Content className="mx-auto flex w-full max-w-[780px] flex-col gap-7 px-4 pt-8 pb-6 max-sm:gap-5 max-sm:pt-5 sm:px-7">
               {messages.map((m, i) =>
                 m.role === "user" ? (
                   <div
                     key={m.id}
-                    className="max-w-[78%] self-end rounded-[20px] rounded-br-md bg-navy-ink px-[18px] py-3 text-[15px] whitespace-pre-wrap text-white"
+                    className="max-w-[85%] self-end rounded-[20px] rounded-br-md bg-navy-ink px-[18px] py-3 text-[15px] whitespace-pre-wrap break-words text-white max-sm:px-4 max-sm:py-2.5"
                   >
                     {textOf(m)}
                   </div>
@@ -160,7 +160,7 @@ export function ChatView({
             </StickToBottom.Content>
             <JumpToLatest />
           </StickToBottom>
-          <div className="mx-auto w-full max-w-[780px] px-3 pt-2 pb-4 sm:px-7 sm:pb-5">
+          <div className="mx-auto w-full max-w-[780px] px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-7 sm:pb-5">
             <Composer
               onSend={send}
               onStop={stop}

@@ -86,11 +86,11 @@ export function IngestDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="gap-0 overflow-hidden rounded-[28px] p-0 shadow-[0_30px_80px_rgba(13,23,51,0.18)] sm:max-w-[860px]">
-        <div className="flex items-start gap-4 pt-7 pr-7 pb-2 pl-8">
-          <Logo size={44} />
+      <DialogContent showCloseButton={false} className="flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden rounded-[28px] p-0 shadow-[0_30px_80px_rgba(13,23,51,0.18)] max-sm:rounded-[22px] sm:max-w-[860px]">
+        <div className="flex shrink-0 items-start gap-4 pt-7 pr-7 pb-2 pl-8 max-sm:gap-3 max-sm:px-4 max-sm:pt-4">
+          <Logo size={44} className="max-sm:hidden" />
           <div className="flex-1">
-            <DialogTitle className="font-serif text-[30px] leading-[1.1] font-medium tracking-[-0.015em]">Add to the library</DialogTitle>
+            <DialogTitle className="font-serif text-[30px] leading-[1.1] font-medium tracking-[-0.015em] max-sm:text-[24px]">Add to the library</DialogTitle>
             <DialogDescription className="mt-1.5 text-sm">
               PDF, Word, text or Markdown, up to 25 MB each. Keep working while files are processed.
             </DialogDescription>
@@ -100,7 +100,7 @@ export function IngestDialog({ open, onOpenChange }: { open: boolean; onOpenChan
           </Button>
         </div>
 
-        <div className="flex max-h-[62vh] flex-col gap-5 overflow-y-auto px-8 pt-4 pb-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-8 pt-4 pb-2 max-sm:gap-4 max-sm:px-4 sm:max-h-[62vh]">
           <button
             type="button"
             onClick={() => input.current?.click()}
@@ -123,9 +123,9 @@ export function IngestDialog({ open, onOpenChange }: { open: boolean; onOpenChan
               <UploadIcon className="size-6" />
             </span>
             <span className="flex flex-col items-start gap-0.5 text-left">
-              <span className="text-[17px] font-semibold">Drop files here, or browse</span>
+              <span className="text-[17px] font-semibold"><span className="pointer-coarse:hidden">Drop files here, or browse</span><span className="pointer-fine:hidden">Choose files</span></span>
               <span className="text-[13px] text-muted-foreground">
-                Originals are stored on this computer so anyone can open the exact page later
+                Originals are stored on the server so anyone can open the exact page later
               </span>
             </span>
           </button>
@@ -229,10 +229,10 @@ export function IngestDialog({ open, onOpenChange }: { open: boolean; onOpenChan
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[#EEF1F6] bg-[#FBFCFE] px-8 pt-[18px] pb-[26px]">
-          <span className="flex min-w-[240px] flex-1 items-center gap-2 text-[13px] text-muted-foreground">
+        <div className="mt-3 flex shrink-0 flex-wrap items-center gap-3 border-t border-[#EEF1F6] bg-[#FBFCFE] px-8 pt-[18px] pb-[26px] max-sm:mt-0 max-sm:gap-2 max-sm:px-4 max-sm:pt-3 max-sm:pb-4">
+          <span className="flex min-w-[240px] flex-1 items-center gap-2 text-[13px] text-muted-foreground max-sm:hidden">
             <span className="size-[7px] rounded-full bg-ok shadow-[0_0_0_3px_var(--ok-soft)]" />
-            Processed on this computer. Nothing is sent to the internet.
+            Processed on our own server. Nothing is sent to outside services.
           </span>
           {files.length > 0 ? (
             <Button onClick={() => void ingest()} disabled={uploading} className="h-11 rounded-[14px] px-5 font-semibold shadow-[0_8px_20px_rgba(28,58,148,0.25)]">

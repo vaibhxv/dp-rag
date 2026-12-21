@@ -41,33 +41,34 @@ export function LibraryView({ initialCategory }: { initialCategory?: string; com
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="flex flex-col gap-6 px-6 py-8 sm:px-9">
-        <header className="flex flex-wrap items-end gap-4">
-          <div className="min-w-[260px] flex-1">
+      <div className="flex flex-col gap-6 px-6 py-8 max-sm:gap-4 max-sm:px-4 max-sm:py-5 sm:px-9">
+        <header className="flex flex-wrap items-end gap-4 max-sm:gap-3">
+          <div className="min-w-[260px] flex-1 max-sm:min-w-0">
             <div className="text-xs font-semibold tracking-[0.1em] text-gold-ink uppercase">Library</div>
-            <h1 className="mt-1 font-serif text-[40px] leading-[1.1] font-medium tracking-[-0.02em]">
+            <h1 className="mt-1 font-serif text-[40px] leading-[1.1] font-medium tracking-[-0.02em] max-sm:text-[28px]">
               {documents.length} documents, {pages} pages
             </h1>
-            <p className="mt-1.5 max-w-[620px] text-ink-2/90">
+            <p className="mt-1.5 max-w-[620px] text-ink-2/90 max-sm:text-sm">
               Originals are kept on this server. Titles, summaries and categories were written by the local model at
               ingestion.
               {archived.length > 0 &&
                 ` ${archived.length} archived document${archived.length === 1 ? " is" : "s are"} left out of search unless "Archives only" is on.`}
             </p>
           </div>
-          <label className="flex h-[46px] w-[340px] max-w-full items-center gap-2.5 rounded-[14px] border border-input bg-card px-4 text-muted-foreground focus-within:border-ring">
+          <label className="flex h-[46px] w-[340px] max-w-full items-center max-sm:w-full gap-2.5 rounded-[14px] border border-input bg-card px-4 text-muted-foreground focus-within:border-ring">
             <SearchIcon className="size-[17px]" />
             <span className="sr-only">Search the library</span>
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search titles, files, summaries"
-              className="flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-sm"
             />
           </label>
         </header>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Phones: one row that scrolls sideways instead of three rows of chips. */}
+        <div className="flex flex-wrap items-center gap-2 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none]">
           <Chip active={same({ kind: "all" })} onClick={() => setFilter({ kind: "all" })}>
             All · {documents.length}
           </Chip>
@@ -82,7 +83,7 @@ export function LibraryView({ initialCategory }: { initialCategory?: string; com
               </Chip>
             )
           })}
-          <span className="mx-1 h-6 w-px bg-border" />
+          <span className="mx-1 h-6 w-px shrink-0 bg-border" />
           <Chip active={same({ kind: "scanned" })} onClick={() => setFilter({ kind: "scanned" })} gold>
             Scanned · {documents.filter((d) => d.ocrPageCount > 0).length}
           </Chip>
@@ -94,17 +95,17 @@ export function LibraryView({ initialCategory }: { initialCategory?: string; com
           )}
         </div>
 
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-[18px]">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-[18px] max-sm:grid-cols-1 max-sm:gap-2.5">
           {isAdmin && (
           <button
             onClick={openIngest}
-            className="flex min-h-[290px] flex-col items-center justify-center gap-2.5 rounded-[20px] border-[1.5px] border-dashed border-[#B9C6E4] bg-[#F7F9FF] p-6 text-center transition-colors hover:border-primary hover:bg-accent"
+            className="flex min-h-[290px] flex-col items-center justify-center gap-2.5 rounded-[20px] border-[1.5px] border-dashed border-[#B9C6E4] bg-[#F7F9FF] p-6 text-center transition-colors hover:border-primary hover:bg-accent max-sm:min-h-0 max-sm:flex-row max-sm:justify-start max-sm:gap-3 max-sm:rounded-2xl max-sm:p-3 max-sm:text-left"
           >
-            <span className="flex size-[52px] items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-[0_8px_20px_rgba(28,58,148,0.25)]">
-              <UploadIcon className="size-[22px]" />
+            <span className="flex size-[52px] shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-[0_8px_20px_rgba(28,58,148,0.25)] max-sm:size-10 max-sm:rounded-xl">
+              <UploadIcon className="size-[22px] max-sm:size-[18px]" />
             </span>
-            <span className="font-serif text-xl font-medium">Add documents</span>
-            <span className="text-[13px] text-muted-foreground">Drop PDFs, Word or text files. Scanned pages are read with OCR.</span>
+            <span className="font-serif text-xl font-medium max-sm:text-[17px]">Add documents</span>
+            <span className="text-[13px] text-muted-foreground max-sm:hidden">Drop PDFs, Word or text files. Scanned pages are read with OCR.</span>
           </button>
           )}
           {visible.map((d) => (
@@ -141,7 +142,7 @@ function Chip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] transition-colors",
+        "inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[13px] whitespace-nowrap transition-colors",
         active
           ? "border-navy-ink bg-navy-ink font-medium text-white"
           : gold
@@ -165,11 +166,11 @@ function DocCard({ doc, onOpen }: { doc: DocumentDto; onOpen: () => void }) {
   const pending = doc.status === "queued" || doc.status === "processing"
 
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(13,23,51,0.04)] transition-all hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[0_14px_34px_rgba(13,23,51,0.09)]">
-    <button onClick={onOpen} className="flex flex-1 flex-col text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+    <div className="group relative flex flex-col overflow-hidden rounded-[20px] border bg-card max-sm:rounded-2xl shadow-[0_1px_2px_rgba(13,23,51,0.04)] transition-all hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[0_14px_34px_rgba(13,23,51,0.09)]">
+    <button onClick={onOpen} className="flex flex-1 flex-col text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:flex-row">
       <span
         className={cn(
-          "relative flex h-[132px] items-end justify-center overflow-hidden",
+          "relative flex h-[132px] items-end justify-center overflow-hidden max-sm:h-auto max-sm:w-[72px] max-sm:shrink-0 max-sm:items-center",
           doc.ocrPageCount > 0 ? "bg-[#F3F1EA]" : "bg-[#EEF2FA]"
         )}
       >
@@ -180,17 +181,17 @@ function DocCard({ doc, onOpen }: { doc: DocumentDto; onOpen: () => void }) {
             alt=""
             loading="lazy"
             onError={() => setThumbOk(false)}
-            className="h-[112px] w-[118px] rounded-t object-cover object-top shadow-[0_6px_16px_rgba(13,23,51,0.12)] transition-transform group-hover:-translate-y-1"
+            className="h-[112px] w-[118px] rounded-t object-cover object-top shadow-[0_6px_16px_rgba(13,23,51,0.12)] transition-transform group-hover:-translate-y-1 max-sm:h-[68px] max-sm:w-[50px] max-sm:rounded-[3px] max-sm:group-hover:translate-y-0"
           />
         ) : (
-          <span className="flex h-[112px] w-[118px] flex-col gap-[5px] rounded-t bg-card px-3.5 pt-4 shadow-[0_6px_16px_rgba(13,23,51,0.1)]">
+          <span className="flex h-[112px] w-[118px] flex-col gap-[5px] rounded-t bg-card px-3.5 pt-4 shadow-[0_6px_16px_rgba(13,23,51,0.1)] max-sm:h-[68px] max-sm:w-[50px] max-sm:gap-[3px] max-sm:rounded-[3px] max-sm:px-2 max-sm:pt-2.5">
             <span className="h-[5px] w-3/5 rounded-sm opacity-60" style={{ background: cat.color }} />
             {[100, 80, 100, 70].map((w, i) => (
               <span key={i} className="h-[3px] rounded-sm bg-[#E8ECF3]" style={{ width: `${w}%` }} />
             ))}
           </span>
         )}
-        <span className="absolute top-3 left-3 flex gap-1.5">
+        <span className="absolute top-3 left-3 flex gap-1.5 max-sm:hidden">
         <span
           className={cn(
             "rounded-full px-2 py-0.5 text-[11px] font-semibold",
@@ -211,12 +212,16 @@ function DocCard({ doc, onOpen }: { doc: DocumentDto; onOpen: () => void }) {
         )}
         </span>
       </span>
-      <span className="h-[3px]" style={{ background: cat.color }} />
-      <span className="flex flex-col gap-1.5 px-4 pt-3.5 pb-4">
-        <span className="line-clamp-3 font-serif text-[17px] leading-[1.25] font-semibold">
+      <span className="h-[3px] max-sm:h-auto max-sm:w-[3px] max-sm:shrink-0" style={{ background: cat.color }} />
+      <span className="flex min-w-0 flex-col gap-1.5 px-4 pt-3.5 pb-4 max-sm:flex-1 max-sm:gap-1 max-sm:py-3 max-sm:pr-11 max-sm:pl-3">
+        <span className="line-clamp-3 font-serif text-[17px] leading-[1.25] font-semibold max-sm:line-clamp-2 max-sm:text-[15.5px]">
           {doc.status === "ready" ? displayTitle(doc) : doc.filename}
         </span>
         <span className="truncate text-xs text-muted-foreground">
+          <span className="sm:hidden">
+            {doc.ocrPageCount > 0 ? "OCR · " : ""}
+            {isArchived(doc) ? "Archived · " : isNew(doc.processedAt) ? "New · " : ""}
+          </span>
           {doc.filename}
           {doc.pageCount > 0 && ` · ${doc.pageCount} page${doc.pageCount === 1 ? "" : "s"}`}
           {doc.chunkCount > 0 && ` · ${doc.chunkCount} passages`}
@@ -231,7 +236,7 @@ function DocCard({ doc, onOpen }: { doc: DocumentDto; onOpen: () => void }) {
         ) : doc.status === "failed" ? (
           <span className="text-xs text-crimson">Failed: {doc.error}</span>
         ) : (
-          doc.summary && <span className="line-clamp-2 text-[13px] leading-[1.45] text-ink-2">{doc.summary}</span>
+          doc.summary && <span className="line-clamp-2 text-[13px] leading-[1.45] text-ink-2 max-sm:text-[12.5px]">{doc.summary}</span>
         )}
       </span>
     </button>

@@ -53,19 +53,13 @@ export function DocumentActionsMenu({
 }) {
   const { isAdmin } = useAuth()
   const { refresh } = useLibrary()
-  const { scope, setScope, showChat, archiveOnly, setArchiveOnly } = useShell()
+  const { scope, setScope, archiveOnly, askDocument } = useShell()
   const [confirmDelete, setConfirmDelete] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
   const title = doc.status === "ready" ? displayTitle(doc) : doc.filename
   const archived = isArchived(doc)
 
-  const askThis = () => {
-    setScope({ id: doc.id, title })
-    // An archived document is only searchable with "Archives only" on.
-    setArchiveOnly(archived)
-    showChat()
-    toast.success("Questions now search only this document")
-  }
+  const askThis = () => askDocument({ id: doc.id, title, archived })
 
   const toggleArchived = async () => {
     try {

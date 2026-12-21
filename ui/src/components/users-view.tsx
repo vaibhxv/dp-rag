@@ -84,11 +84,11 @@ export function UsersView() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="flex flex-col gap-6 px-6 py-8 sm:px-9">
+      <div className="flex flex-col gap-6 px-6 py-8 max-sm:gap-5 max-sm:px-4 max-sm:py-6 sm:px-9">
         <header className="flex flex-wrap items-end gap-4">
           <div className="min-w-[260px] flex-1">
             <div className="text-xs font-semibold tracking-[0.1em] text-gold-ink uppercase">Users</div>
-            <h1 className="mt-1 font-serif text-[40px] leading-[1.1] font-medium tracking-[-0.02em]">
+            <h1 className="mt-1 font-serif text-[40px] leading-[1.1] font-medium tracking-[-0.02em] max-sm:text-[30px]">
               {users ? `${users.length} account${users.length === 1 ? "" : "s"}` : "Accounts"}
             </h1>
             <p className="mt-1.5 max-w-[640px] text-ink-2/90">
@@ -113,7 +113,7 @@ export function UsersView() {
               {users.map((u) => {
                 const self = u.id === me.id
                 return (
-                  <li key={u.id} className={cn("flex items-center gap-3.5 px-5 py-3.5", u.disabled && "opacity-60")}>
+                  <li key={u.id} className={cn("flex items-center gap-3.5 px-5 py-3.5 max-sm:gap-3 max-sm:px-4", u.disabled && "opacity-60")}>
                     <span
                       className={cn(
                         "flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
@@ -140,9 +140,12 @@ export function UsersView() {
                           </span>
                         )}
                       </span>
-                      <span className="truncate text-xs text-muted-foreground">
-                        {u.username} ·{" "}
-                        {u.lastLoginAt ? `last signed in ${new Date(u.lastLoginAt).toLocaleString()}` : "never signed in"}
+                      <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground">
+                        <span className="truncate">{u.username}</span>
+                        <span className="max-sm:hidden">·</span>
+                        <span className="max-sm:w-full">
+                          {u.lastLoginAt ? `last signed in ${new Date(u.lastLoginAt).toLocaleString()}` : "never signed in"}
+                        </span>
                       </span>
                     </span>
                     <DropdownMenu>

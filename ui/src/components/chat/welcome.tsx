@@ -12,7 +12,7 @@ import { useLibrary } from "@/lib/store"
 
 export function Welcome({ onAsk, busy }: { onAsk: (q: string) => void; busy: boolean }) {
   const { documents, loaded } = useLibrary()
-  const { openIngest } = useShell()
+  const { openIngest, scope } = useShell()
   const { isAdmin } = useAuth()
   const ready = documents.filter((d) => d.status === "ready" && !isArchived(d))
   const pages = ready.reduce((n, d) => n + d.pageCount, 0)
@@ -23,7 +23,14 @@ export function Welcome({ onAsk, busy }: { onAsk: (q: string) => void; busy: boo
   // two versions of a notification) can get the same question, so each document
   // offers its first good question not already shown.
   const shown = new Set<string>()
-  const suggestions = ready
+  const scopedDoc = scope ? documents.find((d) => d.id === scope.id) : undefined
+  // Chat limited to one document: suggest that document's own questions.
+  const suggestions = scopedDoc
+    ? scopedDoc.questions
+        .filter(isGoodSuggestion)
+        .slice(0, 4)
+        .map((q) => ({ q, from: displayTitle(scopedDoc), color: categoryMeta(scopedDoc.category).color }))
+    : ready
     .flatMap((d) => {
       const q = d.questions.find((q) => isGoodSuggestion(q) && !shown.has(normalize(q)))
       if (!q) return []
@@ -33,11 +40,11 @@ export function Welcome({ onAsk, busy }: { onAsk: (q: string) => void; busy: boo
     .slice(0, 4)
 
   return (
-    <div className="relative isolate flex min-h-full flex-col items-center overflow-hidden px-6 pt-16 pb-12">
+    <div className="relative isolate flex min-h-full flex-col items-center overflow-hidden px-6 pt-16 pb-12 max-sm:px-4 max-sm:pt-8">
       <Chakra />
-      <div className="flex w-full max-w-[820px] flex-col items-center gap-8">
+      <div className="flex w-full max-w-[820px] min-w-0 flex-col items-center gap-8 max-sm:gap-6">
         <div className="flex flex-col items-center gap-3.5 text-center">
-          <Logo size={76} />
+          <Logo size={76} className="max-sm:size-14!" />
           <div className="flex items-center gap-2.5 text-xs font-semibold tracking-[0.1em] text-gold-ink uppercase">
             <span className="h-px w-6 bg-gold" />
             <span lang="hi" className="tracking-normal">सत्यमेव जयते</span> · Knowledge desk
@@ -47,13 +54,18 @@ export function Welcome({ onAsk, busy }: { onAsk: (q: string) => void; busy: boo
             Every order, circular and notification.{" "}
             <em className="text-primary">One question away.</em>
           </h2>
-          <p className="max-w-[560px] text-[17px] leading-relaxed text-ink-2">
+          <p className="max-w-[560px] text-[17px] leading-relaxed text-ink-2 max-sm:text-[15px]">
             Ask in English, Hindi or Hinglish. Every answer cites the page it came from, scanned gazettes included.
           </p>
         </div>
 
         <div className="w-full">
-          <Composer onSend={onAsk} busy={busy} large placeholder="e.g. Who will exercise the powers under UAPA in Delhi?" />
+          <Composer
+            onSend={onAsk}
+            busy={busy}
+            large
+            placeholder={scope ? `Ask about ${scope.title}` : "e.g. Who will exercise the powers under UAPA in Delhi?"}
+          />
         </div>
 
         {loaded && ready.length > 0 && (
@@ -67,14 +79,14 @@ export function Welcome({ onAsk, busy }: { onAsk: (q: string) => void; busy: boo
 
         {suggestions.length > 0 ? (
           <section className="flex w-full flex-col gap-3">
-            <h3 className="eyebrow">Start with a question</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <h3 className="eyebrow">{scopedDoc ? "Questions about this document" : "Start with a question"}</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {suggestions.map((s) => (
                 <button
                   key={s.q}
                   onClick={() => onAsk(s.q)}
                   disabled={busy}
-                  className="flex flex-col gap-2.5 rounded-[18px] border bg-card px-[18px] py-4 text-left shadow-[0_1px_2px_rgba(13,23,51,0.04)] transition-all hover:-translate-y-px hover:border-primary/30 hover:shadow-[0_10px_24px_rgba(13,23,51,0.07)]"
+                  className="flex min-w-0 flex-col gap-2.5 rounded-[18px] border bg-card px-[18px] py-4 text-left shadow-[0_1px_2px_rgba(13,23,51,0.04)] transition-all hover:-translate-y-px hover:border-primary/30 hover:shadow-[0_10px_24px_rgba(13,23,51,0.07)]"
                 >
                   <span className="text-[15px] leading-snug">{s.q}</span>
                   <span className="flex items-center gap-2 text-xs text-muted-foreground">

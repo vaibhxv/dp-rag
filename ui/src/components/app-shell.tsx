@@ -15,6 +15,8 @@ import { useAuth } from "@/lib/auth"
 import { LibraryProvider, useConversations, type Conversation } from "@/lib/store"
 import { APP_FULL_NAME, APP_NAME } from "@/lib/brand"
 import { newId } from "@/lib/utils"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { toast } from "sonner"
 import { cn } from "cn"
 
 export type DocTarget = {
@@ -41,6 +43,8 @@ interface ShellActions {
   openIngest: () => void
   /** Restrict chat retrieval to one document (null = all documents). */
   setScope: (scope: Scope) => void
+  /** "Ask this document": a new chat limited to that document (closes the document on phones). */
+  askDocument: (doc: { id: string; title: string; archived: boolean }) => void
   scope: Scope
   /** Ask a question in the current chat (used by "Ask this document" etc.). */
   askRef: React.RefObject<((q: string) => void) | null>
@@ -65,6 +69,7 @@ const LEGACY_GENERATIVE_KEY = "sahayak.generative.v1"
 
 export function AppShell() {
   const { user, isAdmin } = useAuth()
+  const isMobile = useIsMobile()
   const { conversations, upsert, remove } = useConversations(user.id)
   const [chat, setChat] = React.useState<{ id: string; initial: Conversation | null }>({
     id: "initial",
@@ -94,6 +99,29 @@ export function AppShell() {
     }
   }, [])
 
+  const startNewChat = React.useCallback(() => {
+    setChat({ id: newId(), initial: null })
+    setScope(null)
+    setArchiveOnly(false)
+    setView("chat")
+  }, [])
+
+  const askDocument = React.useCallback(
+    (d: { id: string; title: string; archived: boolean }) => {
+      startNewChat()
+      setScope({ id: d.id, title: d.title })
+      // An archived document is only searchable with "Archives only" on.
+      setArchiveOnly(d.archived)
+      // On phones the document covers the chat: close it so the chat shows.
+      if (isMobile) {
+        setDoc(null)
+        setExpanded(false)
+      }
+      toast.success(`New chat about "${d.title}"`)
+    },
+    [startNewChat, isMobile]
+  )
+
   const actions = React.useMemo<ShellActions>(
     () => ({
       view,
@@ -112,6 +140,7 @@ export function AppShell() {
       },
       openIngest: () => isAdmin && setIngestOpen(true),
       setScope,
+      askDocument,
       scope,
       askRef,
       generative,
@@ -119,15 +148,9 @@ export function AppShell() {
       archiveOnly,
       setArchiveOnly,
     }),
-    [view, scope, generative, setGenerative, archiveOnly, isAdmin]
+    [view, scope, generative, setGenerative, archiveOnly, isAdmin, askDocument]
   )
 
-  const startNewChat = () => {
-    setChat({ id: newId(), initial: null })
-    setScope(null)
-    setArchiveOnly(false)
-    setView("chat")
-  }
 
   return (
     <ShellContext.Provider value={actions}>
@@ -142,6 +165,9 @@ export function AppShell() {
             onNewChat={startNewChat}
             onOpenConversation={(c) => {
               setChat({ id: c.id, initial: c })
+              // The document limit belongs to the chat it was set in.
+              setScope(null)
+              setArchiveOnly(false)
               setView("chat")
             }}
             onDeleteConversation={(id) => {
