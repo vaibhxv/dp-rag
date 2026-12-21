@@ -30,12 +30,6 @@ export default function Landing() {
           <span className="font-serif text-[22px] leading-tight font-semibold tracking-[0.02em]">{APP_NAME}</span>
           <span className="truncate text-[11px] leading-tight text-muted-foreground">{APP_FULL_NAME}</span>
         </span>
-        <Link
-          href="/login"
-          className="inline-flex h-10 items-center rounded-xl border bg-card px-4 text-sm font-medium shadow-[0_1px_2px_rgba(13,23,51,0.04)] transition-colors hover:border-primary/40"
-        >
-          Sign in
-        </Link>
       </header>
 
       <main className="mx-auto max-w-6xl px-6 sm:px-10">
